@@ -1,0 +1,28 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dependencies / build
+**/node_modules/
+**/vendor/
+**/public/build/
+
+# Runtime / logs
+*.log
+**/storage/*.key
+
+# Database dumps / backups
+*.sql
+*.dump
+*.backup
+*.bak
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
