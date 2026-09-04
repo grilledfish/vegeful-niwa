@@ -12,6 +12,8 @@ use App\Http\Controllers\Api\RecipeController;
 use App\Http\Controllers\Api\RecipeIngredientController;
 use App\Http\Controllers\Api\RecipeVersionController;
 use App\Http\Controllers\Api\RecipeVersionItemController;
+use App\Http\Controllers\Api\SaleController;
+use App\Http\Controllers\Api\SaleItemController;
 use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\WasteController;
 use Illuminate\Support\Facades\Route;
@@ -47,4 +49,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::match(['put', 'patch'], 'recipe-version-items/{item}', [RecipeVersionItemController::class, 'update']);
     Route::delete('recipe-version-items/{item}', [RecipeVersionItemController::class, 'destroy']);
     Route::apiResource('recipes', RecipeController::class);
+    Route::post('sales/{sale}/confirm', [SaleController::class, 'confirm']);
+    Route::post('sales/{sale}/items', [SaleItemController::class, 'store']);
+    Route::match(['put', 'patch'], 'sale-items/{saleItem}', [SaleItemController::class, 'update']);
+    Route::delete('sale-items/{saleItem}', [SaleItemController::class, 'destroy']);
+    Route::apiResource('sales', SaleController::class);
 });

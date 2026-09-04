@@ -122,6 +122,9 @@ th { color: #526759; background: #f5f8f2; font-size: .75rem; }
 .recipe-item-form label { display: grid; gap: .35rem; color: #415849; font-size: .8rem; font-weight: 700; }
 .recipe-item-form input, .recipe-item-form select { min-height: 2.65rem; padding: .6rem; border: 1px solid #cbd8c8; border-radius: .55rem; background: white; }
 .version-panel { margin-top: 1rem; }
+.sale-item-form { display: grid; grid-template-columns: 2fr 1fr 1.5fr .7fr auto auto; align-items: end; gap: .75rem; margin-top: 1rem; padding: 1rem; border: 1px solid #dce5d8; border-radius: .7rem; background: white; }
+.sale-item-form label { display: grid; gap: .35rem; color: #415849; font-size: .8rem; font-weight: 700; }
+.sale-item-form input, .sale-item-form select { min-height: 2.65rem; padding: .6rem; border: 1px solid #cbd8c8; border-radius: .55rem; background: white; }
 .pagination { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 1rem; color: #526759; font-size: .85rem; }
 .pagination button { padding: .45rem .8rem; border: 1px solid #c9d9c5; border-radius: .5rem; color: #356441; background: white; }
 .master-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; max-width: 52rem; padding: clamp(1rem, 4vw, 2rem); border: 1px solid #dce5d8; border-radius: 1rem; background: white; }
@@ -155,6 +158,7 @@ th { color: #526759; background: #f5f8f2; font-size: .75rem; }
     .purchase-line { grid-template-columns: 1fr 1fr; }
     .receipt-line { grid-template-columns: 1fr 1fr; }
     .recipe-item-form { grid-template-columns: 1fr; }
+    .sale-item-form { grid-template-columns: 1fr; }
     .receipt-line div { grid-column: 1 / -1; }
     .purchase-line label:first-child, .line-error { grid-column: 1 / -1; }
 }

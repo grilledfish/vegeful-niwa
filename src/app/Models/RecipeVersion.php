@@ -31,6 +31,11 @@ class RecipeVersion extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function saleItems(): HasMany
+    {
+        return $this->hasMany(SaleItem::class);
+    }
+
     protected function casts(): array
     {
         return ['status' => RecipeVersionStatus::class, 'published_at' => 'datetime'];

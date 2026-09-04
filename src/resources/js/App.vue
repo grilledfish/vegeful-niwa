@@ -9,6 +9,7 @@ import ReceiptPage from './pages/ReceiptPage.vue';
 import InventoryPage from './pages/InventoryPage.vue';
 import InventoryOperationsPage from './pages/InventoryOperationsPage.vue';
 import RecipePage from './pages/RecipePage.vue';
+import SalePage from './pages/SalePage.vue';
 import { hasAnyRole, masterDefinitions } from './config/masters';
 
 const { user, initialized, loading, fetchUser, logout } = useAuth();
@@ -18,7 +19,8 @@ const purchaseAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER
 const receiptAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'BUYER', 'INPUT', 'REVIEWER']));
 const inventoryAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'BUYER', 'INPUT']));
 const inventoryOperationsAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'BUYER', 'INPUT', 'REVIEWER']));
-const navigation = computed(() => [...availableMasters.value.map(([key, definition]) => [key, definition.title]), ['recipes', 'レシピ'], ...(purchaseAvailable.value ? [['purchases', '発注']] : []), ...(receiptAvailable.value ? [['receipts', '入荷']] : []), ...(inventoryAvailable.value ? [['inventory', '在庫']] : []), ...(inventoryOperationsAvailable.value ? [['inventory-operations', '棚卸・廃棄・調整']] : [])]);
+const salesAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'INPUT', 'REVIEWER']));
+const navigation = computed(() => [...availableMasters.value.map(([key, definition]) => [key, definition.title]), ['recipes', 'レシピ'], ...(salesAvailable.value ? [['sales', '販売']] : []), ...(purchaseAvailable.value ? [['purchases', '発注']] : []), ...(receiptAvailable.value ? [['receipts', '入荷']] : []), ...(inventoryAvailable.value ? [['inventory', '在庫']] : []), ...(inventoryOperationsAvailable.value ? [['inventory-operations', '棚卸・廃棄・調整']] : [])]);
 const currentKey = computed(() => navigation.value.some(([key]) => key === selectedMaster.value) ? selectedMaster.value : navigation.value[0]?.[0]);
 const currentMaster = computed(() => availableMasters.value.find(([key]) => key === currentKey.value));
 
@@ -40,6 +42,7 @@ onMounted(fetchUser);
             <InventoryPage v-else-if="currentKey === 'inventory'" />
             <InventoryOperationsPage v-else-if="currentKey === 'inventory-operations'" :user="user" />
             <RecipePage v-else-if="currentKey === 'recipes'" :user="user" />
+            <SalePage v-else-if="currentKey === 'sales'" :user="user" />
             <p v-else class="empty-access">利用可能な管理機能はありません。</p>
         </main>
     </div>

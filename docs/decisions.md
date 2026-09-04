@@ -169,3 +169,22 @@
 - 代替案: ProductがRecipeVersionを直接参照する、MYも設定可能にする、ACTIVEなしを許可する、Recipe削除をRESTRICTする、選択肢に既存Recipes APIを使う。
 - 影響範囲: products migration、Product / Recipe relation、ProductService、Product API Resource / Controller / Request、商品Vue画面、Feature Test。販売・在庫・原価処理には影響しない。
 - 今後の確認: ProductとRecipeの関連付け変更監査、Recipeの廃止フラグ、関連RecipeからACTIVEが失われる管理操作への検知、販売確定時のRecipeVersion・材料スナップショット列を後続Ticketで確定する。
+
+## ADR-013: Ticket 009 販売登録と販売時RecipeVersion固定
+
+- 状態: 暫定採用
+- 決定日: 2026-09-05
+- 論点: 販売ヘッダ・明細の分離、販売時のRecipeVersionと単価の固定、Recipe未設定・ACTIVE消失時の扱い、確定後の変更、参照先削除、将来の在庫払出方法を定める必要がある。
+- 仮決定:
+  - `sales`を販売ヘッダ、`sale_items`を商品別明細とし、販売はDRAFTで作成して明細登録後にCONFIRMEDへ確定する。販売合計は保存せず、固定済み明細金額をResourceで合計する。
+  - 明細追加時およびDRAFT明細の商品変更時だけ、`Product -> standardRecipe -> activeVersion`を解決し、そのRecipeVersion IDを`sale_items.recipe_version_id`へ固定する。クライアント入力は受け付けず、後日のProduct関連変更やRecipe公開では再評価しない。
+  - Recipe未設定Productは販売可能とし、`recipe_version_id = null`とする。標準Recipe設定済みにもかかわらずACTIVEがない異常状態は、材料構成を確定できないため409で明細登録・商品変更を拒否する。
+  - `unit_price`はProductの現在の`selling_price`をサーバー側で固定し、クライアントには指定させない。`amount`はBCMathで数量×単価を計算し、小数第2位へ四捨五入する。Product価格変更後も既存明細は更新しない。
+  - CONFIRMEDはimmutableとし、ヘッダ更新、明細追加・更新・削除、再確定、販売削除をServiceで拒否する。削除可能なのはDRAFTだけとし、返品・取消・訂正伝票は別Ticketへ引き継ぐ。
+  - 確定はSale行と明細をロックする単一transactionで行い、明細0件を拒否して`confirmed_at` / `confirmed_by`を記録する。
+  - 過去販売の参照を維持するため、`sale_items.product_id`と`recipe_version_id`は`ON DELETE RESTRICT`とする。Sale削除時だけ明細をCASCADE削除する。
+  - Ticket 010のSALE StockMovementは、現在のACTIVEではなく固定済み`SaleItem.recipe_version_id`からRecipeVersionItemを取得して生成する。Ticket 009では在庫移動、材料使用量スナップショット、原価・粗利を実装しない。
+- 判断理由: 現行マスタの変更から販売実績を隔離し、後続の材料払出が販売時点の公開レシピを確実に再現できるようにするため。
+- 代替案: ProductとRecipeを確定時に再解決する、明細へ材料構成も複製する、販売単価を任意入力にする、販売合計をヘッダへ保存する、参照削除をSET NULLにする。
+- 影響範囲: sales / sale_items、SaleStatus、Sale / SaleItem Model、SaleService、Policy / API / Resource、Vue販売画面、Feature Test。stock_movementsとmoving_avg_costには影響しない。
+- 今後の確認: 販売単価の上書き・値引き・税・正式端数規則、確定承認権限、販売番号、返品・取消・訂正、監査ログ、Idempotency-Key、Ticket 010の材料使用量・原価スナップショットを業務責任者が承認すること。

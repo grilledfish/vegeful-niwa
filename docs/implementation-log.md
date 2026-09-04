@@ -104,3 +104,19 @@
 - PostgreSQL結果: `migrate:fresh --seed`成功。Ticket 008は11 tests / 51 assertions、全体は133 tests / 525 assertionsで成功した。
 - SQLite結果: Ticket 008は11 tests / 51 assertions、全体は133 tests / 525 assertionsで成功した。
 - 未決事項: ADR-012記載の関連変更監査、Recipe廃止、ACTIVE消失検知、販売確定時RecipeVersion・材料スナップショットを後続Ticketで実装・確定する。
+
+## 2026-09-05 — Ticket 009: 販売登録・販売時RecipeVersion固定
+
+- 実装内容: DRAFT販売の登録・更新・削除、明細追加・更新・削除、明細あり販売の確定、一覧・詳細、確定後immutable化を実装した。SALE StockMovement、在庫減算、材料払出、原価・粗利は追加していない。
+- Migration: `sales` / `sale_items`を追加した。販売状態・日時index、ユーザーFK、正数数量・非負単価/金額・状態CHECKを設定した。ProductとRecipeVersionは`ON DELETE RESTRICT`、Saleから明細は`ON DELETE CASCADE`とし、SQLiteのCHECKは既存方針に合わせてtriggerでも保証する。
+- Model / Enum: `Sale` / `SaleItem`、`SaleStatus`、Factoryを追加し、作成者・確定者・明細・商品・固定RecipeVersion relation、decimal文字列・日時・Enum castを定義した。Product / RecipeVersionへsaleItems relationを追加した。
+- Service / transaction: `SaleService`へ販売作成・更新、明細追加更新削除、ProductからのRecipeVersion解決、BCMath金額計算、販売確定、DRAFT削除を集約した。商品変更と再固定、確定、削除はtransaction化し、確定時はSaleと明細をロックする。
+- RecipeVersion固定: 明細作成または商品変更時だけSTANDARD RecipeのACTIVE Versionをサーバー解決してIDを保存する。Recipe未設定はnull、Recipe設定済みでACTIVEなしは409とし、クライアントの`recipe_version_id` / `unit_price`入力を禁止した。
+- 金額: Productの`selling_price`を販売単価として固定し、BCMathで数量×単価を小数第2位へ四捨五入して明細金額を保存する。合計はResourceで明細金額から算出する。
+- Policy: `SalePolicy`を追加した。ADMIN / OWNER / INPUTは登録・DRAFT更新・削除、ADMIN / OWNERは確定、REVIEWERを含む業務ロールは参照可能、BUYER / USERは販売操作不可とした。Controller内でrole比較せずPolicyを利用する。
+- Controller / API / Resource: Sale / SaleItem Controller、用途別Form Request、SaleResource / SaleItemResourceを追加した。一覧・登録・詳細・更新・DRAFT削除、明細CRUD、確定APIを提供し、固定Recipe名・Version番号、作成者・確定者、明細数・合計を返す。
+- Vue: 販売管理メニュー、販売一覧、DRAFTヘッダ入力、商品・数量による明細入力、サーバー固定単価・金額・RecipeVersion表示、明細編集削除、確定・DRAFT削除、CONFIRMED閲覧専用表示を追加した。
+- Test: `SaleManagementTest` 15 tests / 118 assertionsを追加した。Ticket指定30項目を、RecipeVersion/価格固定、入力拒否、ACTIVEなし、金額精度、商品変更時再固定、DRAFT操作、確定監査、全immutable操作、権限、Resource、DB制約を含めて網羅した。
+- PostgreSQL結果: `migrate:fresh --seed`成功。Ticket 009は15 tests / 118 assertions、全Feature Testは148 tests / 643 assertionsで成功した。
+- SQLite結果: Ticket 009は15 tests / 118 assertions、全Feature Testは148 tests / 643 assertionsで成功した。
+- 未決事項: ADR-013記載の販売単価上書き、値引き・税・端数、販売番号、返品・取消・訂正、監査・冪等性、Ticket 010の固定Versionを起点とするSALE movement・材料使用量・原価処理。
