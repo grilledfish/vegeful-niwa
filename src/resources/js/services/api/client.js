@@ -12,6 +12,11 @@ function isFormData(body) {
     return typeof FormData !== 'undefined' && body instanceof FormData;
 }
 
+function cookie(name) {
+    const value = document.cookie.split('; ').find((item) => item.startsWith(`${name}=`));
+    return value ? decodeURIComponent(value.substring(name.length + 1)) : null;
+}
+
 async function parseResponse(response) {
     if (response.status === 204) return null;
     const contentType = response.headers.get('content-type') ?? '';
@@ -23,6 +28,8 @@ export async function request(path, options = {}) {
     const body = options.body;
     headers.set('Accept', 'application/json');
     if (body !== undefined && !isFormData(body) && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
+    const csrfToken = cookie('XSRF-TOKEN');
+    if (csrfToken && !headers.has('X-XSRF-TOKEN')) headers.set('X-XSRF-TOKEN', csrfToken);
 
     const response = await fetch(path, {
         ...options,
@@ -46,3 +53,7 @@ export const apiClient = {
     patch: (path, body, options = {}) => request(path, { ...options, method: 'PATCH', body }),
     delete: (path, options = {}) => request(path, { ...options, method: 'DELETE' }),
 };
+
+export function initializeCsrf() {
+    return apiClient.get('/sanctum/csrf-cookie');
+}
