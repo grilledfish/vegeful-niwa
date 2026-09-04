@@ -188,3 +188,22 @@
 - 代替案: ProductとRecipeを確定時に再解決する、明細へ材料構成も複製する、販売単価を任意入力にする、販売合計をヘッダへ保存する、参照削除をSET NULLにする。
 - 影響範囲: sales / sale_items、SaleStatus、Sale / SaleItem Model、SaleService、Policy / API / Resource、Vue販売画面、Feature Test。stock_movementsとmoving_avg_costには影響しない。
 - 今後の確認: 販売単価の上書き・値引き・税・正式端数規則、確定承認権限、販売番号、返品・取消・訂正、監査ログ、Idempotency-Key、Ticket 010の材料使用量・原価スナップショットを業務責任者が承認すること。
+
+## ADR-014: Ticket 010 販売確定時の在庫払出・原価・粗利
+
+- 状態: 暫定採用
+- 決定日: 2026-09-05
+- 論点: SALE movementの作成時点、材料・原価snapshot、在庫不足、ロック順、二重払出、原価・粗利の精度と過去販売の再計算可否を定める必要がある。
+- 仮決定:
+  - SALE StockMovementはDRAFT Saleの確定時に作成し、Sale/明細ロック、材料展開、Ingredientロック、原価snapshot、movement作成、CONFIRMED更新を一つのDB transactionに含める。
+  - 材料構成は`SaleItem.recipe_version_id`に固定済みのRecipeVersionからのみ展開し、現在ACTIVEのVersionを参照しない。販売数量×レシピ材料数量をBCMathで算出し、StockMovementと同じ小数第3位へ四捨五入する。
+  - `sale_item_costs`を販売原価の正本とし、材料、RecipeVersionItem、使用数量、確定時moving_avg_cost、材料原価を固定する。Ingredient原価やRecipeが後日変わっても過去原価を再計算・更新しない。
+  - IngredientはSale全体の材料使用量をingredient_id単位で集約したうえでID昇順に`lockForUpdate()`する。各SaleItemCostとSALE movementは同じロック下のmoving_avg_costを使用する。
+  - RecipeVersionなし商品と、固定RecipeVersionに材料が0件の商品は払出なし・原価0で確定可能とする。
+  - 既存の廃棄・調整と上位設計D05に合わせ、Ticket 010では負在庫を理由付きで許可する。SALE movementのreasonへSale IDとSaleItem IDを保存し、後続で警告・禁止を切替可能な構造を維持する。
+  - 二重払出はSale状態確認と行ロックに加え、SaleItemCostの`(sale_item_id, ingredient_id)` UNIQUE、およびSALE movementの`(reference_type, reference_id, ingredient_id)`部分UNIQUEで防ぐ。
+  - 使用数量は小数第3位、材料原価は数量×単価を小数第2位へ四捨五入する。売上原価はsnapshot合計、粗利は売上－原価とし、粗利率は`粗利 / 売上 × 100`を符号を考慮した四捨五入で小数第2位にする。売上0はnullとする。
+- 判断理由: 在庫台帳と販売確定の原子性を保ち、販売時点の材料・移動平均原価を将来のマスタ変更から隔離しつつ、Ticket 005/006のdecimal・負在庫・ロック方針へ揃えるため。
+- 代替案: 現在Recipe/原価から都度再計算する、SaleItemへ原価合計を重複保存する、Sale単位で材料movementを集約する、負在庫を一律禁止する、粗利率をDBへ保存する。
+- 影響範囲: sale_item_costs、stock_movements部分UNIQUE、SaleItem relation、SaleService / SaleInventoryService、Sale Resource、Vue販売詳細、Feature Test。moving_avg_costの値自体は変更しない。
+- 今後の確認: 負在庫警告UIと運用切替、取消・返品時の逆movementと原価、材料使用量丸めの正式規則、税・値引き込み粗利、原価閲覧権限の細分化、監査ログ、HTTP Idempotency-Keyを業務責任者が承認すること。

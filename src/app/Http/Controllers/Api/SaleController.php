@@ -20,7 +20,7 @@ class SaleController extends Controller
     {
         Gate::authorize('viewAny', Sale::class);
         $input = $request->validated();
-        $query = Sale::query()->with(['items.product', 'items.recipeVersion.recipe', 'createdBy', 'confirmedBy']);
+        $query = Sale::query()->with(['items.sale', 'items.product', 'items.recipeVersion.recipe', 'items.costs.ingredient', 'createdBy', 'confirmedBy']);
         if (isset($input['status'])) {
             $query->where('status', $input['status']);
         }
@@ -45,7 +45,7 @@ class SaleController extends Controller
     {
         Gate::authorize('view', $sale);
 
-        return new SaleResource($sale->load(['items.product', 'items.recipeVersion.recipe', 'createdBy', 'confirmedBy']));
+        return new SaleResource($sale->load(['items.sale', 'items.product', 'items.recipeVersion.recipe', 'items.costs.ingredient', 'createdBy', 'confirmedBy']));
     }
 
     public function update(UpdateSaleRequest $request, Sale $sale): SaleResource

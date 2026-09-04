@@ -120,3 +120,19 @@
 - PostgreSQL結果: `migrate:fresh --seed`成功。Ticket 009は15 tests / 118 assertions、全Feature Testは148 tests / 643 assertionsで成功した。
 - SQLite結果: Ticket 009は15 tests / 118 assertions、全Feature Testは148 tests / 643 assertionsで成功した。
 - 未決事項: ADR-013記載の販売単価上書き、値引き・税・端数、販売番号、返品・取消・訂正、監査・冪等性、Ticket 010の固定Versionを起点とするSALE movement・材料使用量・原価処理。
+
+## 2026-09-05 — Ticket 010: SALE在庫払出・売上原価・粗利計算
+
+- 実装内容: 販売確定transactionへ固定RecipeVersionからの材料展開、Ingredientロック、販売原価snapshot、負数SALE StockMovement、売上原価・粗利・粗利率表示を追加した。返品・取消・逆movement、税・値引きは追加していない。
+- Migration: `sale_item_costs`を追加し、SaleItem CASCADE、Ingredient / RecipeVersionItem RESTRICTのFK、`(sale_item_id, ingredient_id)` UNIQUE、正数数量・非負単価/原価CHECKを設定した。stock_movementsにはSALE_ITEM・材料単位の部分UNIQUE indexを追加した。
+- Model: `SaleItemCost`とFactoryを追加し、SaleItem / Ingredient / RecipeVersionItemに双方向relation、数量・単価・原価のdecimal castを定義した。
+- Service / transaction: `SaleInventoryService`を追加した。SaleItemの固定RecipeVersionから材料を展開し、材料別必要量を集約、ID昇順でIngredientをロックし、確定時moving_avg_costからSaleItemCostとSALE movementを作成する。SaleServiceの既存confirm transaction内で全処理後にCONFIRMEDへ更新する。
+- StockMovement: `movement_type=SALE`、数量は正数使用量の反対符号、単価はsnapshotと同一、`reference_type=SALE_ITEM`、`reference_id=SaleItem.id`、reasonはSale/明細ID、日時・業務日は販売日時から保存する。
+- 原価・粗利: 使用数量はBCMathで販売数量×レシピ数量を小数第3位へ四捨五入し、材料原価は確定時単価との積を小数第2位へ四捨五入する。原価合計はsnapshotから算出し、粗利は売上－原価、粗利率は小数第2位四捨五入、売上0はnullとした。DRAFTは原価未確定のためnullを返す。
+- Recipe例外: RecipeVersionなし商品と材料0件Versionはmovementなし・原価0で確定可能とする。負在庫は既存方針に合わせ、追跡可能なreason付きで許可する。
+- API / Resource: 既存`POST /api/sales/{sale}/confirm`を在庫・原価同時反映へ拡張した。専用Cost CRUDは設けず、SaleItemへ原価・粗利・粗利率・材料原価内訳、Saleへ合計原価・粗利・粗利率を追加した。
+- Vue: CONFIRMED販売詳細へ売上・原価・粗利・粗利率、明細別指標、固定RecipeVersion、折りたたみ材料原価内訳（材料名・数量・単位・確定単価・原価）を追加した。DRAFTは原価未確定と表示する。
+- Test: `SaleInventoryAndProfitTest` 13 tests / 64 assertionsを追加した。材料展開、複数明細・材料、確定原価、端数、固定Version、snapshot不変、原価0、0除算、負在庫、二重防止、DB制約、API不存在、transaction rollbackを網羅した。
+- PostgreSQL結果: `migrate:fresh --seed`成功。Ticket 010は13 tests / 64 assertions、全テストは161 tests / 707 assertionsで成功した。
+- SQLite結果: Ticket 010は13 tests / 64 assertions、全テストは161 tests / 707 assertionsで成功した。
+- 未決事項: ADR-014記載の負在庫警告・運用切替、取消・返品、正式な数量/金額端数、税・値引き、原価閲覧権限、監査ログ、Idempotency-Key。

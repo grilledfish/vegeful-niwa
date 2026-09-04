@@ -6,12 +6,18 @@ use Database\Factories\IngredientFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['ingredient_code', 'name', 'base_unit', 'standard_cost', 'moving_avg_cost', 'minimum_stock', 'safety_stock', 'active'])]
 class Ingredient extends Model
 {
     /** @use HasFactory<IngredientFactory> */
     use HasFactory;
+
+    public function saleItemCosts(): HasMany
+    {
+        return $this->hasMany(SaleItemCost::class);
+    }
 
     protected function casts(): array
     {

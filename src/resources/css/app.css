@@ -162,3 +162,6 @@ th { color: #526759; background: #f5f8f2; font-size: .75rem; }
     .receipt-line div { grid-column: 1 / -1; }
     .purchase-line label:first-child, .line-error { grid-column: 1 / -1; }
 }
+.cost-breakdown-row td { background: #f7faf7; }
+.cost-breakdown summary { cursor: pointer; color: #35613f; font-weight: 700; }
+.cost-breakdown { display: grid; gap: .35rem; padding-top: .6rem; }

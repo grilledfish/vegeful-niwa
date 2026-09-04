@@ -14,6 +14,8 @@ use Illuminate\Support\Facades\DB;
 
 class SaleService
 {
+    public function __construct(private readonly SaleInventoryService $inventoryService) {}
+
     public function createSale(array $data, User $user): Sale
     {
         return DB::transaction(fn (): Sale => $this->load(Sale::query()->create([...Arr::only($data, ['sold_at', 'note']), 'status' => SaleStatus::Draft, 'created_by' => $user->id])));
@@ -85,6 +87,7 @@ class SaleService
             if ($items->isEmpty()) {
                 throw new SaleStateException('販売確定には1件以上の明細が必要です。');
             }
+            $this->inventoryService->fulfill($locked, $items, $user);
             $locked->update(['status' => SaleStatus::Confirmed, 'confirmed_at' => now(), 'confirmed_by' => $user->id]);
 
             return $this->load($locked->refresh());
@@ -140,11 +143,11 @@ class SaleService
 
     private function relations(): array
     {
-        return ['items.product', 'items.recipeVersion.recipe', 'createdBy', 'confirmedBy'];
+        return ['items.sale', 'items.product', 'items.recipeVersion.recipe', 'items.costs.ingredient', 'createdBy', 'confirmedBy'];
     }
 
     private function itemRelations(): array
     {
-        return ['product', 'recipeVersion.recipe'];
+        return ['sale', 'product', 'recipeVersion.recipe', 'costs.ingredient'];
     }
 }

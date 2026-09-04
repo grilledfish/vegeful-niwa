@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['recipe_version_id', 'ingredient_id', 'quantity', 'sort_order'])]
 class RecipeVersionItem extends Model
@@ -22,6 +23,11 @@ class RecipeVersionItem extends Model
     public function ingredient(): BelongsTo
     {
         return $this->belongsTo(Ingredient::class);
+    }
+
+    public function saleItemCosts(): HasMany
+    {
+        return $this->hasMany(SaleItemCost::class);
     }
 
     protected function casts(): array
