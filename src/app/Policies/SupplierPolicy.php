@@ -9,7 +9,7 @@ class SupplierPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasAnyRole(['ADMIN', 'OWNER', 'BUYER', 'REVIEWER']);
+        return $user->hasAnyRole(['ADMIN', 'OWNER', 'BUYER', 'INPUT', 'REVIEWER']);
     }
 
     public function view(User $user, Supplier $supplier): bool

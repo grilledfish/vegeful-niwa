@@ -35,3 +35,16 @@
 - テスト結果: `migrate:fresh --seed` 成功。`php artisan test` は53 tests / 120 assertions成功。`./vendor/bin/pint --test` 成功。`npm run build` 成功。
 - 未決事項: 正式なマスタ別権限、正式な単位コード・換算方式、入荷運用後のmoving_avg_cost手動訂正権限と監査方法は業務承認待ち。
 - 次Ticketへの引継事項: purchases等からsuppliers / ingredientsをFK参照し、無効マスタを新規取引で選択不可にすること。入荷確定トランザクションでmoving_avg_costを正確なdecimal計算により更新し、マスタ重要変更のaudit_logsを監査基盤Ticketで実装すること。
+
+## 2026-09-04 — Ticket 004: 発注・仕入情報基盤
+
+- 実装内容: 発注ヘッダ・複数明細の下書き登録/更新、一覧・詳細、確定、取消、状態遷移を実装した。発注番号はサーバー採番し、確定・取消は行ロック付きDBトランザクションで処理する。
+- DB / migration: `purchases` と `purchase_items` を追加した。業務番号UNIQUE、仕入先・原材料・操作ユーザーFK、状態CHECK、数量>0、単価・金額・累計入荷量>=0、NOT NULLを設定した。親子とも物理DELETE APIはなく、親FKはRESTRICTとした。
+- Model: `Purchase` / `PurchaseItem`、`PurchaseStatus` Enum、Factory、supplier/items/ingredient/createdBy/confirmedBy/cancelledBy relationを追加した。
+- API: 一覧、登録、詳細、PUT/PATCH更新、確定、取消を追加した。Resourceでdecimal文字列、原材料基準単位、後から無効化された参照マスタを返す。
+- Policy / Gate: PurchasePolicyを追加した。ADMIN全操作、OWNER参照・確定・取消、BUYER全操作、INPUT参照・下書き登録更新、REVIEWER参照、USER不可。発注入力用にINPUTの仕入先参照を許可した。
+- UI: 発注一覧、登録、編集、詳細、確定、取消を追加した。複数明細の追加・削除、activeな仕入先/原材料のみの選択、状態・日付等の検索、確定後編集不可、inactive化後の過去名称表示に対応した。
+- validation: active仕入先・原材料、明細1件以上、数量>0、単価>=0、decimal桁数、日付、備考長をForm Requestで検証する。通常更新はServiceでDRAFTのみに制限する。
+- テスト結果: `php artisan test` は70 tests / 177 assertions成功。Ticket 004追加分は17 tests / 57 assertions。`migrate:fresh --seed`、`./vendor/bin/pint --test`、`npm run build`はいずれも成功。
+- 未決事項: ADR-008記載の正式採番、端数処理、取消承認・理由、入荷後の更新/取消条件、同一原材料複数明細の扱い。
+- 次Ticketへの引継事項: receipts / receipt_items、ORDEREDからPARTIAL/RECEIVEDへの遷移、received_quantity更新、stock_movements、移動平均原価更新を同一確定トランザクションで実装する。CANCELLED発注からの入荷は禁止し、PARTIAL/RECEIVEDの取消条件を確定する。

@@ -63,7 +63,7 @@
 - 論点: 上位設計のロール権限表は「マスタ」単位の概括であり、商品・原材料・仕入先別の操作範囲、基準単位、移動平均原価の手動編集、一覧初期条件、画面遷移方式を完全には確定していない。
 - 仮決定:
   - ADMIN / OWNERは3マスタの参照・登録・更新を許可する。
-  - BUYERは原材料・仕入先の参照・登録・更新、INPUTは商品・原材料の参照・更新、REVIEWERは3マスタの参照のみを許可し、USERは管理マスタへアクセスさせない。
+  - BUYERは原材料・仕入先の参照・登録・更新、INPUTは商品・原材料の参照・更新および発注入力に必要な仕入先参照、REVIEWERは3マスタの参照のみを許可し、USERは管理マスタへアクセスさせない。
   - `base_unit` は上位設計どおり `varchar(10)` とし、単位マスタやEnumを設けず、`g` / `kg` / `ml` / `l` / `piece` 等を保存可能にする。
   - `moving_avg_cost` は初期値設定・訂正のためTicket 003では権限保有者による手動編集を暫定許可する。入荷連動の再計算は実装しない。
   - 一覧API・管理画面は有効データのみを初期表示し、「無効を含む」「無効のみ」を選択可能にする。
@@ -72,3 +72,22 @@
 - 代替案: 上位設計表の「マスタ更新U」を3マスタ一律に適用する、OWNERを参照専用にする、基準単位を固定Enum化する、移動平均原価をAPI更新不可にする、Vue Routerを導入する。
 - 影響範囲: Product / Ingredient / Supplier Policy、Vueのメニュー・操作表示、Form Request、一覧API。
 - 今後の確認: 業務責任者がマスタ別CRUD権限、正式な単位コード・換算方式、入荷運用開始後の移動平均原価訂正権限と監査要件を承認すること。確定後はPolicyと画面表示を同時に更新する。
+
+## ADR-008: Ticket 004 発注情報の状態・採番・金額・権限
+
+- 状態: 暫定採用
+- 決定日: 2026-09-04
+- 論点: Ticket 004要求と上位設計で列名・確定状態の表現が異なり、発注番号採番、明細金額、取消理由、確定後取消および操作権限の詳細が未確定である。
+- 仮決定:
+  - 上位設計の正式列名を優先し、`purchase_date` / `expected_date`、`ordered_quantity` / `amount` / `received_quantity` とする。APIでは利用者向けに明細の `quantity` / `line_amount` / 原材料の `base_unit` を返す。
+  - 確定は上位設計の `ORDERED` とし、Ticket 004では `DRAFT -> ORDERED`、`DRAFT|ORDERED -> CANCELLED` のみ実装する。`PARTIAL` / `RECEIVED` はDB許可値としてTicket 005へ引き継ぐ。
+  - `purchase_no` は `PO-YYYYMMDD-XXXXXXXX`（暗号学的乱数4バイトの16進表現）をサーバーで生成し、DB UNIQUEで保証する。
+  - `amount` と `total_amount` は保存する。BCMathで数量×単価を計算し、各明細を小数第2位で四捨五入してから合計する。PHP/JavaScriptのfloatは使用しない。
+  - Ticket指定の追跡情報として `remarks`、`confirmed_by/at`、`cancelled_by/at`、`cancellation_reason` を上位設計へ補完する。明細単位は保存せず、原材料の基準単位を表示する。
+  - 取消理由は任意入力として保存する。入荷未実装のTicket 004ではORDEREDまで取消可能とし、取消後の復活は許可しない。
+  - ADMINは全操作、OWNERは参照・確定・取消、BUYERは全操作、INPUTは参照・下書き登録更新、REVIEWERは参照、USERは不可とする。
+  - 通常編集はDRAFTのみ許可する。確定・取消は行ロックを伴うDBトランザクションで二重操作を拒否する。
+- 判断理由: 上位設計のデータモデルと権限表を優先し、Ticket 005の分納・入荷状態を先行実装せず、監査可能性とdecimal精度を確保するため。
+- 代替案: `CONFIRMED`を新設する、発注番号を手入力またはDB sequenceにする、明細金額を都度算出する、取消理由を必須化する、OWNERへ下書き編集も許可する。
+- 影響範囲: purchases / purchase_items migration、PurchaseStatus、PurchaseService、Policy、API Resource、Vue発注画面、Feature Test。
+- 今後の確認: 正式な採番規則、税・端数処理、取消理由必須化、ORDERED後の取消承認、PARTIAL/RECEIVED時の編集・取消条件、同一原材料の複数明細可否を業務責任者が承認すること。
