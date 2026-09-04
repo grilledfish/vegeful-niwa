@@ -48,3 +48,17 @@
 - テスト結果: `php artisan test` は70 tests / 177 assertions成功。Ticket 004追加分は17 tests / 57 assertions。`migrate:fresh --seed`、`./vendor/bin/pint --test`、`npm run build`はいずれも成功。
 - 未決事項: ADR-008記載の正式採番、端数処理、取消承認・理由、入荷後の更新/取消条件、同一原材料複数明細の扱い。
 - 次Ticketへの引継事項: receipts / receipt_items、ORDEREDからPARTIAL/RECEIVEDへの遷移、received_quantity更新、stock_movements、移動平均原価更新を同一確定トランザクションで実装する。CANCELLED発注からの入荷は禁止し、PARTIAL/RECEIVEDの取消条件を確定する。
+
+## 2026-09-04 — Ticket 005: 入荷確定・在庫増加・移動平均原価更新
+
+- 実装内容: 発注済みデータに対する入荷下書き登録/更新、一覧・詳細、部分/複数回入荷、確定、下書き取消、在庫一覧・移動履歴を追加した。確定処理は行ロック付き単一DBトランザクションとした。
+- DB / migration: `receipts`、`receipt_items`、`stock_movements`を追加した。状態、正数入荷量、非負実単価、符号付き非ゼロmovement、FK、業務番号UNIQUE、NOT NULL/CHECKを設定した。receipt item由来のPURCHASEだけを部分一意indexで一件に限定し、同一referenceへの別typeの逆移動・訂正は許容する。現在庫列は追加していない。
+- Model: `Receipt` / `ReceiptItem` / `StockMovement`、`ReceiptStatus` / `StockMovementType` Enum、Factory、発注・材料・担当者relationを追加した。
+- API: receiptsの一覧・登録・詳細・PUT/PATCH・確定・下書き取消、`GET /api/inventory`、`GET /api/ingredients/{ingredient}/stock-movements`を追加した。数量・単価・在庫・原価はdecimal文字列で返す。
+- Service / transaction: receipt→purchase→purchase_items→ingredientsの順にロックし、残数検証、receipt確定、PURCHASE movement、received_quantity更新、ORDERED/PARTIAL/RECEIVED再判定、moving_avg_cost更新を一括処理する。二重確定は状態とreceipt item由来PURCHASEの部分一意indexで防止する。
+- Policy / Gate: ReceiptPolicyを追加した。ADMIN/BUYERは全操作、INPUTは参照・登録・更新・確定、OWNER/REVIEWERは参照、USERは不可。取消はADMIN/BUYERのDRAFTに限定した。
+- UI: 入荷一覧・登録・編集・詳細・確定、発注残表示、複数明細、無効化済み材料の既存発注入荷、在庫一覧、原材料別movement履歴を追加した。
+- validation: ORDERED/PARTIAL発注、発注明細所属、数量>0、単価>=0、decimal桁数、日付、明細重複をForm Requestと確定時ロック下の再検証で保証する。超過入荷は拒否する。
+- テスト結果: `php artisan test` は88 tests / 262 assertions成功。Ticket 005追加分は18 tests / 85 assertions。SQLite・PostgreSQLの双方でstock movement一意性テストを確認。`migrate:fresh --seed`、`./vendor/bin/pint --test`、`npm run build`はいずれも成功。
+- 未決事項: ADR-009記載の確定済み入荷取消・原価復元、正式採番、過納許容差、負在庫解消時原価、営業日切替、監査/Idempotency-Key共通基盤。
+- 次Ticketへの引継事項: SALE/WASTE/STOCKTAKE等も同じ符号規則とstock_movements正本へ統合する。確定済み入荷取消は元movementを削除せず逆movementを作り、原価訂正方式を承認後に実装する。監査ログとAPI冪等キーを確定系処理へ追加する。

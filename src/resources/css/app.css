@@ -106,6 +106,12 @@ th { color: #526759; background: #f5f8f2; font-size: .75rem; }
 .purchase-detail dl div { padding: .9rem; background: white; }
 .purchase-detail dt { color: #6d7e72; font-size: .72rem; font-weight: 800; }
 .purchase-detail dd { margin: .35rem 0 0; }
+.receipt-line { display: grid; grid-template-columns: minmax(12rem, 2fr) repeat(3, auto) minmax(7rem, 1fr) minmax(7rem, 1fr) auto; align-items: end; gap: .75rem; margin-top: .75rem; padding: 1rem; border: 1px solid #dce5d8; border-radius: .7rem; background: white; }
+.receipt-line div { display: grid; gap: .25rem; }
+.receipt-line div small { color: #95652e; }
+.receipt-line label { display: grid; gap: .3rem; font-size: .8rem; font-weight: 700; }
+.receipt-line input { min-height: 2.65rem; padding: .6rem; border: 1px solid #cbd8c8; border-radius: .55rem; }
+.movement-panel { margin-top: 2rem; }
 .pagination { display: flex; justify-content: center; align-items: center; gap: 1rem; margin-top: 1rem; color: #526759; font-size: .85rem; }
 .pagination button { padding: .45rem .8rem; border: 1px solid #c9d9c5; border-radius: .5rem; color: #356441; background: white; }
 .master-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.1rem; max-width: 52rem; padding: clamp(1rem, 4vw, 2rem); border: 1px solid #dce5d8; border-radius: 1rem; background: white; }
@@ -137,5 +143,7 @@ th { color: #526759; background: #f5f8f2; font-size: .75rem; }
     .row-actions { justify-content: end; }
     .purchase-filters, .purchase-header-fields, .purchase-detail dl { grid-template-columns: 1fr; }
     .purchase-line { grid-template-columns: 1fr 1fr; }
+    .receipt-line { grid-template-columns: 1fr 1fr; }
+    .receipt-line div { grid-column: 1 / -1; }
     .purchase-line label:first-child, .line-error { grid-column: 1 / -1; }
 }

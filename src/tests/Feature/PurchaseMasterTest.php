@@ -13,7 +13,6 @@ use Database\Seeders\RolesSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -108,7 +107,7 @@ class PurchaseMasterTest extends TestCase
         $user = $this->user('BUYER');
         $this->actingAs($user)->postJson("/api/purchases/{$purchase->id}/confirm")->assertOk()->assertJsonPath('data.status', 'ORDERED')->assertJsonPath('data.confirmed_by', $user->id);
         $this->assertSame('ORDERED', $purchase->fresh()->status->value);
-        $this->assertFalse(SchemaInspector::tableExists('stock_movements'));
+        $this->assertDatabaseCount('stock_movements', 0);
     }
 
     public function test_double_confirmation_is_rejected(): void
@@ -182,13 +181,5 @@ class PurchaseMasterTest extends TestCase
         }
         $this->expectException(QueryException::class);
         DB::table('purchase_items')->insert(['purchase_id' => $purchase->id, 'ingredient_id' => Ingredient::factory()->create()->id, 'ordered_quantity' => 0, 'unit_price' => 0, 'amount' => 0, 'received_quantity' => 0]);
-    }
-}
-
-final class SchemaInspector
-{
-    public static function tableExists(string $table): bool
-    {
-        return Schema::hasTable($table);
     }
 }

@@ -91,3 +91,25 @@
 - 代替案: `CONFIRMED`を新設する、発注番号を手入力またはDB sequenceにする、明細金額を都度算出する、取消理由を必須化する、OWNERへ下書き編集も許可する。
 - 影響範囲: purchases / purchase_items migration、PurchaseStatus、PurchaseService、Policy、API Resource、Vue発注画面、Feature Test。
 - 今後の確認: 正式な採番規則、税・端数処理、取消理由必須化、ORDERED後の取消承認、PARTIAL/RECEIVED時の編集・取消条件、同一原材料の複数明細可否を業務責任者が承認すること。
+
+## ADR-009: Ticket 005 入荷確定・在庫台帳・移動平均原価
+
+- 状態: 暫定採用
+- 決定日: 2026-09-04
+- 論点: stock movement符号、入荷番号、超過入荷、確定済み入荷取消、移動平均原価端数、負在庫時原価、排他制御、decimal演算、業務日切替が未確定である。
+- 仮決定:
+  - `stock_movements`を現在庫の唯一の正本とし、PURCHASEは正数、SALE/WASTE等の出庫は負数、取消は元移動と反対符号とする。`ingredients`等へ現在庫列は追加しない。
+  - receiptは `DRAFT / CONFIRMED / CANCELLED`、発注は全明細の累計から、全量一致ならRECEIVED、一件でも入荷済みならPARTIAL、全件ゼロならORDEREDと判定する。
+  - `receipt_no` は `RC-YYYYMMDD-XXXXXXXX`（暗号学的乱数4バイトの16進表現）をサーバー生成し、DB UNIQUEで保証する。
+  - 発注残を超える入荷は拒否する。発注後に原材料が無効化されても既存発注への入荷は許可する。
+  - 明細ごとにPURCHASE movementを作る。単純なreference一意制約は設けず、`movement_type=PURCHASE AND reference_type=RECEIPT_ITEM`の場合に限り `(reference_type, reference_id)` を一意とする部分indexで正入荷の二重計上をDBでも防ぐ。同じreferenceを指す別typeの逆移動・訂正は複数保存可能とする。
+  - 移動平均原価は確定直前の `SUM(stock_movements.quantity)` を旧在庫とし、BCMathで加重平均を計算して小数第5位を四捨五入し4桁保存する。同一receipt内の同一原材料は入荷量・価額を集約して一回計算する。
+  - 旧在庫が0以下の場合は、負在庫の過去評価額を混ぜず、今回入荷の加重平均単価を新しい移動平均原価とする。
+  - receipt、purchase、purchase_items、ingredientsを一定順序で `lockForUpdate()` し、receipt確定、movement作成、received_quantity加算、発注状態更新、moving_avg_cost更新を一つのDB transactionに含める。
+  - decimal演算は既存PHP環境のBCMathを使い、新規依存は追加しない。
+  - `business_date` は利用者が明示入力するJST業務日とし、UI初期値は端末のJST相当日とする。営業日の自動切替時刻は設定しない。
+  - 確定済みreceiptの取消は、反対movementと移動平均原価の復元方法が未確定のため拒否する。DRAFTのみ論理取消可能とする。PARTIAL / RECEIVED発注の取消は実装しない。
+- 判断理由: 二重確定、競合、途中失敗から数量・原価を守り、上位設計の在庫再構築可能性とTicket 004の状態・累計列を維持するため。
+- 代替案: 超過入荷を警告付き許可する、receipt単位でmovementを集約する、負在庫評価を旧平均原価と合成する、確定済み取消時に現在時点の逆移動だけを作る、業務日を時刻から自動判定する、`movement_type + reference_type + reference_id`を一律UNIQUEにする（同一typeの複数訂正を妨げるため不採用）。
+- 影響範囲: receipts / receipt_items / stock_movements、ReceiptService、PurchaseStatus遷移、Ingredient.moving_avg_cost、在庫API、Vue入荷・在庫画面、Feature Test。
+- 今後の確認: 正式採番、過納許容差、原価端数方式、負在庫解消時の会計方針、営業日切替時刻、確定済み入荷の取消・再計算方式、監査ログとIdempotency-Keyの共通基盤を業務責任者が承認すること。
