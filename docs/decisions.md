@@ -113,3 +113,25 @@
 - 代替案: 超過入荷を警告付き許可する、receipt単位でmovementを集約する、負在庫評価を旧平均原価と合成する、確定済み取消時に現在時点の逆移動だけを作る、業務日を時刻から自動判定する、`movement_type + reference_type + reference_id`を一律UNIQUEにする（同一typeの複数訂正を妨げるため不採用）。
 - 影響範囲: receipts / receipt_items / stock_movements、ReceiptService、PurchaseStatus遷移、Ingredient.moving_avg_cost、在庫API、Vue入荷・在庫画面、Feature Test。
 - 今後の確認: 正式採番、過納許容差、原価端数方式、負在庫解消時の会計方針、営業日切替時刻、確定済み入荷の取消・再計算方式、監査ログとIdempotency-Keyの共通基盤を業務責任者が承認すること。
+
+## ADR-010: Ticket 006 棚卸・廃棄・手動在庫調整
+
+- 状態: 暫定採用
+- 決定日: 2026-09-04
+- 論点: 上位設計の棚卸は材料単位の単一行定義だがTicket 006は複数明細回次を要求し、在庫調整テーブル、正式採番、確定済み取消、差異承認閾値、調整理由コードが未確定である。
+- 仮決定:
+  - Ticketの複数明細要件を優先し、`inventory_counts`を回次ヘッダ、`inventory_count_items`を材料明細とする。上位設計の正式な`count_batch_no`、計数日時・計数者、理論数・実数・差異を保持し、同一回次内の同一材料はDB UNIQUEで禁止する。
+  - 棚卸登録時に参考理論在庫を保存するが、確定時に材料をID昇順でロックして`SUM(stock_movements.quantity)`相当をBCMathで再集計し、理論数と差異を上書き確定する。差異0ではmovementを作らない。
+  - `wastes`は上位設計どおり単一材料伝票とし、廃棄確定時に原材料をロックし、その時点の`moving_avg_cost`を廃棄確定単価として`unit_cost`へ固定する。数量×単価をBCMathで小数第3位以降四捨五入して`cost numeric(14,2)`へ固定する。DRAFT時の単価・原価は参考値であり、正式反映には使用しない。理由コードは付録Aの`DAMAGE / UNSOLD / QUALITY / PROCESS_FAILURE / EXPIRED / OTHER`を使う。
+  - 廃棄量は正数入力し、確定時に負数のWASTE movementへ変換する。在庫が負になる場合も理由コード必須で許可する。監査ログ基盤は別Ticketへ引き継ぐ。
+  - `inventory_adjustments`はTicket 006補完テーブルとし、増減量をそのままADJUSTMENT movementへ即時確定する。理由は暫定的に必須自由記述とする。
+  - 採番は`IC / WA / AD-YYYYMMDD-XXXXXXXX`をサーバー生成し、各伝票番号をDB UNIQUEとする。
+  - 在庫正本は引き続き`stock_movements`のみとし、STOCKTAKEは差額の正負、WASTEは負数、ADJUSTMENTは入力した正負を保存する。PHP/JavaScript floatは最終業務値に使わない。
+  - 二重movementは状態確認に加え、`STOCKTAKE + INVENTORY_COUNT_ITEM`、`WASTE + WASTE`、`ADJUSTMENT + INVENTORY_ADJUSTMENT`ごとの部分一意indexで防ぐ。単純reference UNIQUEは設けず、将来の別typeによる取消・逆移動を許容する。
+  - 確定順序は伝票ロック→対象材料ID昇順ロック→在庫再集計→明細確定値更新→movement作成→伝票確定とし、一つのDB transactionに含める。在庫調整も材料ロック後に伝票とmovementを同一transactionで作成する。
+  - 権限は上位設計表を基礎に、棚卸・廃棄はADMIN/BUYERが登録更新確定、INPUTが登録更新、OWNERが参照・確定、REVIEWERが参照とする。取消は棚卸がADMIN/OWNER/BUYER、廃棄がADMIN/OWNER。調整は高リスク操作としてADMIN/OWNERのみ登録、BUYER/REVIEWERは参照とする。USERは不可。
+  - 確定済み棚卸・廃棄の取消は承認、原価、取消理由、監査仕様が未確定のため実装せず、DRAFT取消のみとする。
+- 判断理由: 上位設計の正式項目・符号規則とTicketの回次入力要件を両立し、同時入荷等があっても確定直前の台帳残高から再現可能な差異を記録するため。
+- 代替案: 上位設計どおり棚卸を一材料一行にする、登録時理論数と確定時理論数を別列保存する、差異0movementも監査目的で保存する、確定済み廃棄をWASTE_CANCELで即時取消する、理由マスタを先行実装する。
+- 影響範囲: inventory_counts / inventory_count_items / wastes / inventory_adjustments、stock_movements部分index、InventoryOperationService、各Policy/API/Resource、Vue棚卸・廃棄・調整画面、在庫履歴、Feature Test。
+- 今後の確認: 正式採番、登録時理論数の別スナップショット要否、差異・負在庫の承認閾値と自己承認禁止、調整理由コード、確定済み棚卸・廃棄・調整の取消伝票と原価処理、監査ログ・再認証・Idempotency-Keyを業務責任者が承認すること。

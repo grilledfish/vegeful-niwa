@@ -62,3 +62,17 @@
 - テスト結果: `php artisan test` は88 tests / 262 assertions成功。Ticket 005追加分は18 tests / 85 assertions。SQLite・PostgreSQLの双方でstock movement一意性テストを確認。`migrate:fresh --seed`、`./vendor/bin/pint --test`、`npm run build`はいずれも成功。
 - 未決事項: ADR-009記載の確定済み入荷取消・原価復元、正式採番、過納許容差、負在庫解消時原価、営業日切替、監査/Idempotency-Key共通基盤。
 - 次Ticketへの引継事項: SALE/WASTE/STOCKTAKE等も同じ符号規則とstock_movements正本へ統合する。確定済み入荷取消は元movementを削除せず逆movementを作り、原価訂正方式を承認後に実装する。監査ログとAPI冪等キーを確定系処理へ追加する。
+
+## 2026-09-04 — Ticket 006: 棚卸・廃棄・在庫調整
+
+- 実装内容: 複数材料の棚卸下書き・更新・確定・取消、単一材料の廃棄下書き・更新・確定・取消、管理者向け即時在庫調整、一覧・詳細、在庫履歴連携を追加した。
+- DB / migration: `inventory_counts` / `inventory_count_items` / `wastes` / `inventory_adjustments`を追加。番号UNIQUE、FK、NOT NULL、状態・数量CHECK、棚卸内材料UNIQUEを設定した。STOCKTAKE/WASTE/ADJUSTMENTは業務参照別の部分一意indexで二重計上を防ぎ、別typeの取消movementは許容する。
+- Model: `InventoryCount` / `InventoryCountItem` / `Waste` / `InventoryAdjustment`と共通`InventoryDocumentStatus` Enumを追加し、decimal・日時castと担当者・材料relationを定義した。
+- API: 棚卸と廃棄の一覧・登録・詳細・PUT/PATCH・確定・DRAFT取消、在庫調整の一覧・登録・詳細を追加した。DELETE APIは追加していない。
+- Service / transaction: 棚卸確定は伝票→材料ID順にロックし、在庫台帳再集計、BCMath差異計算、明細更新、STOCKTAKE movement、確定を単一transactionで処理する。廃棄確定と在庫調整も材料ロックとmovement作成をtransaction化した。
+- Policy / Gate: InventoryCountPolicy / WastePolicy / InventoryAdjustmentPolicyを追加。上位設計とADR-010の暫定ロール権限をAPIへ適用した。
+- UI: 既存Vue構成内へ棚卸一覧・登録・編集・詳細・確定、廃棄一覧・登録・編集・詳細・確定、在庫調整一覧・登録・詳細を追加。在庫履歴へmovement理由・登録者を追加した。数量は文字列のまま送信する。
+- validation: 棚卸1件以上・材料重複・非負実数、廃棄正数・正式理由コード、調整非0・理由必須をForm RequestとDB制約で検証する。
+- テスト結果: Ticket 006はSQLite/PostgreSQLとも19 tests / 97 assertions成功。全体は107 tests / 359 assertions成功。`migrate:fresh --seed`、`./vendor/bin/pint --test`、`npm run build`、`git diff --check`はいずれも成功。
+- 未決事項: ADR-010記載の正式採番、理論在庫の別スナップショット、承認閾値、調整理由コード、確定済み取消、監査・再認証・Idempotency-Key。
+- 次Ticketへの引継事項: Ticket 007でも現在庫正本と符号規則を維持する。販売等の出庫確定は材料ID順ロックと単一transactionを踏襲し、確定済み取消は元movementを削除せず反対符号movementで設計する。

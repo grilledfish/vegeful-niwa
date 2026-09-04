@@ -7,6 +7,7 @@ import MasterPage from './pages/MasterPage.vue';
 import PurchasePage from './pages/PurchasePage.vue';
 import ReceiptPage from './pages/ReceiptPage.vue';
 import InventoryPage from './pages/InventoryPage.vue';
+import InventoryOperationsPage from './pages/InventoryOperationsPage.vue';
 import { hasAnyRole, masterDefinitions } from './config/masters';
 
 const { user, initialized, loading, fetchUser, logout } = useAuth();
@@ -15,7 +16,8 @@ const availableMasters = computed(() => Object.entries(masterDefinitions).filter
 const purchaseAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'BUYER', 'INPUT', 'REVIEWER']));
 const receiptAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'BUYER', 'INPUT', 'REVIEWER']));
 const inventoryAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'BUYER', 'INPUT']));
-const navigation = computed(() => [...availableMasters.value.map(([key, definition]) => [key, definition.title]), ...(purchaseAvailable.value ? [['purchases', '発注']] : []), ...(receiptAvailable.value ? [['receipts', '入荷']] : []), ...(inventoryAvailable.value ? [['inventory', '在庫']] : [])]);
+const inventoryOperationsAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'BUYER', 'INPUT', 'REVIEWER']));
+const navigation = computed(() => [...availableMasters.value.map(([key, definition]) => [key, definition.title]), ...(purchaseAvailable.value ? [['purchases', '発注']] : []), ...(receiptAvailable.value ? [['receipts', '入荷']] : []), ...(inventoryAvailable.value ? [['inventory', '在庫']] : []), ...(inventoryOperationsAvailable.value ? [['inventory-operations', '棚卸・廃棄・調整']] : [])]);
 const currentKey = computed(() => navigation.value.some(([key]) => key === selectedMaster.value) ? selectedMaster.value : navigation.value[0]?.[0]);
 const currentMaster = computed(() => availableMasters.value.find(([key]) => key === currentKey.value));
 
@@ -35,6 +37,7 @@ onMounted(fetchUser);
             <PurchasePage v-else-if="currentKey === 'purchases'" :user="user" />
             <ReceiptPage v-else-if="currentKey === 'receipts'" :user="user" />
             <InventoryPage v-else-if="currentKey === 'inventory'" />
+            <InventoryOperationsPage v-else-if="currentKey === 'inventory-operations'" :user="user" />
             <p v-else class="empty-access">利用可能な管理機能はありません。</p>
         </main>
     </div>
