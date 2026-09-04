@@ -37,6 +37,11 @@ class Recipe extends Model
         return $this->hasOne(RecipeVersion::class)->where('status', 'ACTIVE');
     }
 
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class, 'standard_recipe_id');
+    }
+
     protected function casts(): array
     {
         return ['type' => RecipeType::class];

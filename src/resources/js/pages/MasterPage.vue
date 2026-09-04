@@ -12,6 +12,7 @@ const loading = ref(false);
 const message = ref('');
 const generalError = ref('');
 const errors = ref({});
+const productRecipes = ref([]);
 const filters = reactive({ code: '', name: '', active: '1', sort: props.definition.code, direction: 'asc', page: 1 });
 const form = reactive({ ...props.definition.defaults });
 const canCreate = computed(() => hasAnyRole(props.user, props.definition.createRoles));
@@ -32,6 +33,17 @@ async function load(page = 1) {
         rows.value = response.data; meta.value = response.meta; filters.page = page;
     } catch (error) { generalError.value = friendlyError(error); }
     finally { loading.value = false; }
+}
+
+async function loadProductRecipes() {
+    if (props.definition.endpoint !== '/api/products') { productRecipes.value = []; return; }
+    try { productRecipes.value = (await apiClient.get('/api/product-recipes')).data; }
+    catch (error) { generalError.value = friendlyError(error); }
+}
+
+function displayValue(row, field) {
+    if (field[2] === 'recipe') return row.standard_recipe ? `${row.standard_recipe.name} v${row.standard_recipe.active_version_no ?? '—'}` : '未設定';
+    return row[field[0]] ?? '—';
 }
 
 function friendlyError(error) {
@@ -61,8 +73,8 @@ async function toggleActive(row) {
     catch (error) { generalError.value = friendlyError(error); loading.value = false; }
 }
 
-watch(() => props.definition, () => { Object.assign(filters, { code: '', name: '', active: '1', sort: props.definition.code, direction: 'asc', page: 1 }); mode.value = 'list'; load(); });
-onMounted(load);
+watch(() => props.definition, () => { Object.assign(filters, { code: '', name: '', active: '1', sort: props.definition.code, direction: 'asc', page: 1 }); mode.value = 'list'; loadProductRecipes(); load(); });
+onMounted(async () => { await loadProductRecipes(); await load(); });
 </script>
 
 <template>
@@ -89,7 +101,7 @@ onMounted(load);
                     <tbody><tr v-for="row in rows" :key="row.id">
                         <td v-for="field in definition.fields" :key="field[0]" :data-label="field[1]">
                             <span v-if="field[2] === 'boolean'" :class="['state-badge', row[field[0]] ? 'is-active' : 'is-inactive']">{{ row[field[0]] ? '有効' : '無効' }}</span>
-                            <span v-else>{{ row[field[0]] ?? '—' }}</span>
+                            <span v-else>{{ displayValue(row, field) }}</span>
                         </td>
                         <td data-label="操作"><div class="row-actions"><button v-if="canUpdate" type="button" @click="openEdit(row)">編集</button><button v-if="canUpdate" type="button" @click="toggleActive(row)">{{ row.active ? '無効化' : '有効化' }}</button></div></td>
                     </tr><tr v-if="!loading && rows.length === 0"><td :colspan="definition.fields.length + 1">該当するデータはありません。</td></tr></tbody>
@@ -102,6 +114,7 @@ onMounted(load);
             <label v-for="field in definition.fields" :key="field[0]">
                 <span>{{ field[1] }}<small v-if="field[3]"> 必須</small></span>
                 <select v-if="field[2] === 'boolean'" v-model="form[field[0]]"><option :value="true">有効</option><option :value="false">無効</option></select>
+                <select v-else-if="field[2] === 'recipe'" v-model="form[field[0]]"><option :value="null">未設定</option><option v-for="recipe in productRecipes" :key="recipe.id" :value="recipe.id">{{ recipe.name }} v{{ recipe.active_version_no }}</option></select>
                 <input v-else v-model="form[field[0]]" :type="field[2] === 'email' ? 'email' : 'text'" :inputmode="field[2] === 'decimal' ? 'decimal' : undefined" :required="field[3]">
                 <small v-if="errors[field[0]]" class="field-error">{{ errors[field[0]][0] }}</small>
             </label>

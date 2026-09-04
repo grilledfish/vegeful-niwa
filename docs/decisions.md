@@ -153,3 +153,19 @@
 - 代替案: Recipeへ現行材料を直接保存する、ACTIVE一意性をServiceだけで保証する、公開済みRecipeも物理削除する、ADMIN / OWNERがMYを代行編集する、複製元を常に最新版とする。
 - 影響範囲: recipes / recipe_versions / recipe_version_items、Recipe系Model / Service / Policy / API / Vue / Feature Test。販売・在庫・原価には影響しない。
 - 今後の確認: 公開済みRecipeの廃止フラグ、複数DRAFTの正式な許否、公開時に材料0件を許可するか、管理者のMY代行編集、監査ログ、商品と標準レシピACTIVE版の関連付けを後続Ticketで確定する。
+
+## ADR-012: Ticket 008 商品と標準レシピの関連付け
+
+- 状態: 暫定採用
+- 決定日: 2026-09-05
+- 論点: Productの参照先、設定可能なRecipe、ACTIVE要件、Recipe削除時の挙動、将来の販売履歴固定方法を定める必要がある。
+- 仮決定:
+  - `products.standard_recipe_id`でRecipe本体をnullable参照し、RecipeVersion IDはProductへ保存しない。Recipeの新Version公開後、Product変更なしで`Product -> standardRecipe -> activeVersion`から最新版を取得する。
+  - Productへ設定できるのはSTANDARDかつACTIVE Versionを1件持つRecipeだけとし、MYまたはACTIVEなしはForm Requestの存在確認後、ProductServiceの業務検証で422として拒否する。未設定への解除は許可する。
+  - FKはindex付き`ON DELETE SET NULL`とする。Ticket 007により公開履歴があるRecipeの通常削除はServiceで拒否されるが、未公開Recipe削除やDB管理操作でもProductを不正参照にしないための防御とする。
+  - 選択用APIはProductPolicyの参照権限を使い、STANDARDかつACTIVEありだけを軽量形式で返す。関連付け変更は既存ProductPolicyの更新権限をそのまま適用し、Recipe編集権限は要求しない。
+  - 将来の販売確定時には、その時点のACTIVE RecipeVersion IDと材料構成・数量を販売明細側へ固定保存する。ProductがRecipe本体を動的参照する仕組みを過去販売の再現には使用しない。
+- 判断理由: Recipe公開のたびにProductを更新せず現在の製造定義へ追従しながら、将来の販売履歴は販売時スナップショットで再現可能にするため。
+- 代替案: ProductがRecipeVersionを直接参照する、MYも設定可能にする、ACTIVEなしを許可する、Recipe削除をRESTRICTする、選択肢に既存Recipes APIを使う。
+- 影響範囲: products migration、Product / Recipe relation、ProductService、Product API Resource / Controller / Request、商品Vue画面、Feature Test。販売・在庫・原価処理には影響しない。
+- 今後の確認: ProductとRecipeの関連付け変更監査、Recipeの廃止フラグ、関連RecipeからACTIVEが失われる管理操作への検知、販売確定時のRecipeVersion・材料スナップショット列を後続Ticketで確定する。

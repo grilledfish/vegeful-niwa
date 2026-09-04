@@ -90,3 +90,17 @@
 - Test: `RecipeManagementTest` 15 tests / 115 assertionsを追加し、Ticket指定の作成・owner・権限・連番・材料validation・重複・immutable・publish・旧ACTIVE archive・ACTIVE一意・DRAFTコピー・STANDARDからMY複製・DB制約を網羅した。
 - 実行結果: PostgreSQL `migrate:fresh --seed`成功、Ticket 007は15 tests / 115 assertions成功、PostgreSQL全体とSQLite全体はいずれも122 tests / 474 assertions成功。Pintとnpm build、`git diff --check`は最終確認結果を完了報告へ記載する。
 - 未決事項: ADR-011記載の公開済みRecipe廃止、複数DRAFT、材料0件公開、管理者代行、監査ログ、商品関連付けを後続Ticketで確認する。
+
+## 2026-09-05 — Ticket 008: 商品・標準レシピ関連付け
+
+- 実装内容: ProductからSTANDARD Recipe本体を参照し、現在ACTIVEのRecipeVersionを動的取得できる関連付け、変更、解除を実装した。販売・在庫払出・原価・粗利・販売時Version固定は追加していない。
+- Migration: 既存migrationを変更せず、`products.standard_recipe_id`をnullableで追加した。recipesへのindex付きFKは`ON DELETE SET NULL`とし、SQLiteでは既存productsの生SQL定義との互換性のためネイティブALTER TABLEを使用する。
+- Product / Recipe relation: Productへ`standardRecipe()` belongsTo、Recipeへ`products()` hasManyを追加した。ProductはRecipeVersion IDを保持しない。
+- Service / Validation: `ProductService`を追加し、作成・更新・解除と、Recipe存在・STANDARD・ACTIVE Versionありの業務検証を一元化した。Form Requestでもnullable integer existsを検証する。
+- API / Resource: Product一覧・詳細をeager loadし、`standard_recipe_id`とRecipe id/name、ACTIVE Version id/noを返す。`GET /api/product-recipes`はSTANDARDかつACTIVEありだけを返す。
+- Policy: 関連付け操作は既存ProductPolicyのcreate/updateをそのまま利用し、Recipe編集権限は要求しない。選択APIはProductのviewAnyを認可する。
+- Vue: 既存商品一覧へ標準レシピ名とACTIVE Version列、商品登録・編集フォームへ未設定を含むRecipe selectを追加した。選択肢は商品用APIの公開済みSTANDARDだけである。
+- Test: `ProductRecipeAssociationTest` 11 tests / 51 assertionsを追加。STANDARD/MY、ACTIVE要件、設定・変更・解除、存在検証、Resource、publish後の動的参照、Version ID非保持、選択API、権限、既存CRUD、FK nullOnDeleteを確認した。
+- PostgreSQL結果: `migrate:fresh --seed`成功。Ticket 008は11 tests / 51 assertions、全体は133 tests / 525 assertionsで成功した。
+- SQLite結果: Ticket 008は11 tests / 51 assertions、全体は133 tests / 525 assertionsで成功した。
+- 未決事項: ADR-012記載の関連変更監査、Recipe廃止、ACTIVE消失検知、販売確定時RecipeVersion・材料スナップショットを後続Ticketで実装・確定する。

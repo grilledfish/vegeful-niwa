@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\InventoryAdjustmentController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\InventoryCountController;
 use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\ProductRecipeController;
 use App\Http\Controllers\Api\PurchaseController;
 use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\RecipeController;
@@ -17,6 +18,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::apiResource('products', ProductController::class)->except('destroy');
+    Route::get('product-recipes', [ProductRecipeController::class, 'index']);
     Route::apiResource('ingredients', IngredientController::class)->except('destroy');
     Route::apiResource('suppliers', SupplierController::class)->except('destroy');
     Route::post('purchases/{purchase}/confirm', [PurchaseController::class, 'confirm']);

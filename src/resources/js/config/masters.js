@@ -3,9 +3,10 @@ export const masterDefinitions = {
         title: '商品', endpoint: '/api/products', code: 'product_code', roles: ['ADMIN', 'OWNER', 'INPUT', 'REVIEWER'], createRoles: ['ADMIN', 'OWNER'], updateRoles: ['ADMIN', 'OWNER', 'INPUT'],
         fields: [
             ['product_code', '商品コード', 'text', true], ['name', '商品名', 'text', true], ['category_code', 'カテゴリ', 'text', true],
+            ['standard_recipe_id', '標準レシピ', 'recipe', false],
             ['selling_price', '販売価格', 'decimal', true], ['tax_rate', '税率', 'decimal', true], ['active', '状態', 'boolean', true],
         ],
-        defaults: { product_code: '', name: '', category_code: '', selling_price: '', tax_rate: '', active: true },
+        defaults: { product_code: '', name: '', category_code: '', standard_recipe_id: null, selling_price: '', tax_rate: '', active: true },
     },
     ingredients: {
         title: '原材料', endpoint: '/api/ingredients', code: 'ingredient_code', roles: ['ADMIN', 'OWNER', 'BUYER', 'INPUT', 'REVIEWER'], createRoles: ['ADMIN', 'OWNER', 'BUYER'], updateRoles: ['ADMIN', 'OWNER', 'BUYER', 'INPUT'],
