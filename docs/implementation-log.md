@@ -76,3 +76,17 @@
 - テスト結果: Ticket 006はSQLite/PostgreSQLとも19 tests / 97 assertions成功。全体は107 tests / 359 assertions成功。`migrate:fresh --seed`、`./vendor/bin/pint --test`、`npm run build`、`git diff --check`はいずれも成功。
 - 未決事項: ADR-010記載の正式採番、理論在庫の別スナップショット、承認閾値、調整理由コード、確定済み取消、監査・再認証・Idempotency-Key。
 - 次Ticketへの引継事項: Ticket 007でも現在庫正本と符号規則を維持する。販売等の出庫確定は材料ID順ロックと単一transactionを踏襲し、確定済み取消は元movementを削除せず反対符号movementで設計する。
+
+## 2026-09-05 — Ticket 007: レシピ・レシピバージョン管理
+
+- 実装内容: STANDARD / MY Recipe、Version 1 DRAFT同時作成、基本情報更新、レシピ複製、版履歴、ACTIVEからのDRAFT複製、材料CRUD、DRAFT公開、公開版immutable化を実装した。販売・SALE movement・原価・粗利処理は追加していない。
+- DB / migration: `recipes` / `recipe_versions` / `recipe_version_items`を追加。種別とowner整合、状態、正数版番号・数量のCHECK（SQLiteはtrigger）、ユーザー・原材料FK、Recipe単位版番号UNIQUE、Version単位材料UNIQUE、ACTIVE部分UNIQUE INDEXを設定した。
+- Model: `Recipe` / `RecipeVersion` / `RecipeVersionItem`、`RecipeType` / `RecipeVersionStatus` Enum、各Factory、owner / creator / versions / activeVersion / items / ingredient relationとdecimal castを追加した。
+- Service: `RecipeService`へ作成・基本情報更新・MY複製・未公開Recipe削除、`RecipeVersionService`へロック付き連番DRAFT作成・ACTIVE材料コピー・DRAFT note/材料CRUD・公開transactionを実装した。
+- Controller / Resource / Request: Recipe / Version / Item Controller、Resource、用途別Form Requestを追加し、Eloquent直接返却を避けた。quantityは`numeric(14,3)`相当のdecimal文字列として検証・返却する。
+- Policy: STANDARD変更はADMIN / OWNER、MY変更はowner本人だけとした。STANDARDは全認証ユーザー、MYは本人とADMIN / OWNERが閲覧できる。Controllerでrole文字列を直接比較せずPolicyを通す。
+- API: recipes CRUD、duplicate、versions一覧/作成、recipe-version詳細/更新/publish、item登録/更新/削除、レシピ入力用active原材料一覧を追加した。
+- Vue: レシピ一覧（種類・所有者・ACTIVE版・更新日時）、登録・編集・複製・削除、詳細、Version履歴、DRAFT材料追加編集削除・公開、ACTIVE / ARCHIVED閲覧専用表示を既存単一Vue画面へ追加した。
+- Test: `RecipeManagementTest` 15 tests / 115 assertionsを追加し、Ticket指定の作成・owner・権限・連番・材料validation・重複・immutable・publish・旧ACTIVE archive・ACTIVE一意・DRAFTコピー・STANDARDからMY複製・DB制約を網羅した。
+- 実行結果: PostgreSQL `migrate:fresh --seed`成功、Ticket 007は15 tests / 115 assertions成功、PostgreSQL全体とSQLite全体はいずれも122 tests / 474 assertions成功。Pintとnpm build、`git diff --check`は最終確認結果を完了報告へ記載する。
+- 未決事項: ADR-011記載の公開済みRecipe廃止、複数DRAFT、材料0件公開、管理者代行、監査ログ、商品関連付けを後続Ticketで確認する。

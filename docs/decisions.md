@@ -135,3 +135,21 @@
 - 代替案: 上位設計どおり棚卸を一材料一行にする、登録時理論数と確定時理論数を別列保存する、差異0movementも監査目的で保存する、確定済み廃棄をWASTE_CANCELで即時取消する、理由マスタを先行実装する。
 - 影響範囲: inventory_counts / inventory_count_items / wastes / inventory_adjustments、stock_movements部分index、InventoryOperationService、各Policy/API/Resource、Vue棚卸・廃棄・調整画面、在庫履歴、Feature Test。
 - 今後の確認: 正式採番、登録時理論数の別スナップショット要否、差異・負在庫の承認閾値と自己承認禁止、調整理由コード、確定済み棚卸・廃棄・調整の取消伝票と原価処理、監査ログ・再認証・Idempotency-Keyを業務責任者が承認すること。
+
+## ADR-011: Ticket 007 レシピと公開履歴の管理
+
+- 状態: 暫定採用
+- 決定日: 2026-09-05
+- 論点: Recipe / RecipeVersion分離、公開版のimmutable化、ACTIVE一意性、STANDARD / MY、複製元版、版作成・公開・削除の境界が必要である。
+- 仮決定:
+  - 名称・説明・種別・所有者は`recipes`、版番号・状態・メモ・公開日時は`recipe_versions`、材料と数量は`recipe_version_items`へ分離する。新規RecipeはVersion 1 DRAFTと同一transactionで作成する。
+  - 更新可能なのはDRAFTのnoteと材料だけとし、ACTIVE / ARCHIVEDのnote・材料追加更新削除をServiceで拒否する。公開履歴があるRecipe自体の削除も拒否し、未公開DRAFTだけのRecipeに限り階層削除する。
+  - ACTIVEはServiceのtransaction内でRecipe行と全Version行を`lockForUpdate()`し、旧ACTIVEをARCHIVEDにしてから対象DRAFTをACTIVEにする。さらにPostgreSQL / SQLite双方の部分UNIQUE INDEXで1 Recipe 1 ACTIVEを保証する。
+  - STANDARDはownerなしでADMIN / OWNERだけが作成・更新・公開・削除でき、全ログインユーザーが閲覧できる。MYは認証ユーザーをownerとしてサーバー設定し、変更・公開・削除は本人だけに限定する。ADMIN / OWNERは運用確認のため他人のMYを閲覧できるが変更できない。
+  - Recipe複製は、ACTIVEがあればACTIVE、なければ最新版を元に材料をコピーし、認証ユーザー所有のMY Recipe / Version 1 DRAFTとして作成する。
+  - ACTIVEからの新DRAFT作成はRecipe単位の連番をロック下で採番し、ACTIVE材料をコピーする。公開はDRAFTだけを受け付け、`published_at`を公開時刻にする。
+  - USERへ原材料マスタ管理APIの権限は追加せず、レシピ入力用にactive原材料だけを返す認証済み読み取りAPIを設ける。
+- 判断理由: 過去販売が将来参照する版を不変にし、アプリケーションの競合制御とDB制約を重ねながらSQLiteテスト互換性を保つため。
+- 代替案: Recipeへ現行材料を直接保存する、ACTIVE一意性をServiceだけで保証する、公開済みRecipeも物理削除する、ADMIN / OWNERがMYを代行編集する、複製元を常に最新版とする。
+- 影響範囲: recipes / recipe_versions / recipe_version_items、Recipe系Model / Service / Policy / API / Vue / Feature Test。販売・在庫・原価には影響しない。
+- 今後の確認: 公開済みRecipeの廃止フラグ、複数DRAFTの正式な許否、公開時に材料0件を許可するか、管理者のMY代行編集、監査ログ、商品と標準レシピACTIVE版の関連付けを後続Ticketで確定する。
