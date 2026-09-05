@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\SaleStatus;
 use Database\Factories\SaleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +16,14 @@ class Sale extends Model
 {
     /** @use HasFactory<SaleFactory> */
     use HasFactory;
+
+    public function scopeFilter(Builder $query, array $filters): Builder
+    {
+        return $query
+            ->when(isset($filters['status']), fn (Builder $query) => $query->where('status', $filters['status']))
+            ->when(isset($filters['sold_at_from']), fn (Builder $query) => $query->where('sold_at', '>=', $filters['sold_at_from']))
+            ->when(isset($filters['sold_at_to']), fn (Builder $query) => $query->where('sold_at', '<=', $filters['sold_at_to']));
+    }
 
     public function items(): HasMany
     {

@@ -20,16 +20,7 @@ class SaleController extends Controller
     {
         Gate::authorize('viewAny', Sale::class);
         $input = $request->validated();
-        $query = Sale::query()->with(['items.sale', 'items.product', 'items.recipeVersion.recipe', 'items.costs.ingredient', 'createdBy', 'confirmedBy']);
-        if (isset($input['status'])) {
-            $query->where('status', $input['status']);
-        }
-        if (isset($input['sold_at_from'])) {
-            $query->where('sold_at', '>=', $input['sold_at_from']);
-        }
-        if (isset($input['sold_at_to'])) {
-            $query->where('sold_at', '<=', $input['sold_at_to']);
-        }
+        $query = Sale::query()->with(['items.sale', 'items.product', 'items.recipeVersion.recipe', 'items.costs.ingredient', 'createdBy', 'confirmedBy'])->filter($input);
 
         return SaleResource::collection($query->orderByDesc('sold_at')->paginate($input['per_page'] ?? 20)->withQueryString());
     }

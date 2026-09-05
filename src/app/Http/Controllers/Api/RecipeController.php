@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\RecipeType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\DuplicateRecipeRequest;
 use App\Http\Requests\StoreRecipeRequest;
@@ -21,19 +20,7 @@ class RecipeController extends Controller
     {
         Gate::authorize('viewAny', Recipe::class);
         $input = $request->validate(['type' => ['sometimes', 'in:STANDARD,MY'], 'name' => ['sometimes', 'string', 'max:120'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
-        $user = $request->user();
-        $query = Recipe::query()->with(['owner', 'activeVersion'])->where(function ($query) use ($user): void {
-            $query->where('type', RecipeType::Standard)->orWhere('owner_user_id', $user->id);
-            if ($user->hasAnyRole(['ADMIN', 'OWNER'])) {
-                $query->orWhere('type', RecipeType::My);
-            }
-        });
-        if (isset($input['type'])) {
-            $query->where('type', $input['type']);
-        }
-        if (isset($input['name'])) {
-            $query->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($input['name']).'%']);
-        }
+        $query = Recipe::query()->with(['owner', 'activeVersion'])->visibleTo($request->user())->filter($input);
 
         return RecipeResource::collection($query->orderByDesc('updated_at')->paginate($input['per_page'] ?? 20)->withQueryString());
     }

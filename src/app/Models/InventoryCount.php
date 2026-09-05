@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\InventoryDocumentStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,6 +14,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class InventoryCount extends Model
 {
     use HasFactory;
+
+    public function scopeFilter(Builder $query, array $filters): Builder
+    {
+        return $query
+            ->when(! empty($filters['status']), fn (Builder $query) => $query->where('status', $filters['status']))
+            ->when(! empty($filters['inventory_no']), fn (Builder $query) => $query->whereLike('count_batch_no', '%'.$filters['inventory_no'].'%'));
+    }
 
     public function items(): HasMany
     {

@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\ReceiptStatus;
 use Database\Factories\ReceiptFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +16,16 @@ class Receipt extends Model
 {
     /** @use HasFactory<ReceiptFactory> */
     use HasFactory;
+
+    public function scopeFilter(Builder $query, array $filters): Builder
+    {
+        return $query
+            ->when(isset($filters['receipt_no']), fn (Builder $query) => $query->whereLike('receipt_no', '%'.$filters['receipt_no'].'%'))
+            ->when(isset($filters['purchase_no']), fn (Builder $query) => $query->whereHas('purchase', fn (Builder $purchase) => $purchase->whereLike('purchase_no', '%'.$filters['purchase_no'].'%')))
+            ->when(isset($filters['status']), fn (Builder $query) => $query->where('status', $filters['status']))
+            ->when(isset($filters['business_date_from']), fn (Builder $query) => $query->whereDate('business_date', '>=', $filters['business_date_from']))
+            ->when(isset($filters['business_date_to']), fn (Builder $query) => $query->whereDate('business_date', '<=', $filters['business_date_to']));
+    }
 
     public function purchase(): BelongsTo
     {

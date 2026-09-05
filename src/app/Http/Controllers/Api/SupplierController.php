@@ -16,16 +16,7 @@ class SupplierController extends Controller
     {
         Gate::authorize('viewAny', Supplier::class);
         $input = $request->validate(['active' => ['sometimes', 'in:0,1,all'], 'code' => ['sometimes', 'string', 'max:30'], 'name' => ['sometimes', 'string', 'max:160'], 'sort' => ['sometimes', 'in:supplier_code,name,contact_name,active,created_at'], 'direction' => ['sometimes', 'in:asc,desc'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
-        $query = Supplier::query();
-        if (($input['active'] ?? '1') !== 'all') {
-            $query->where('active', ($input['active'] ?? '1') === '1');
-        }
-        if (isset($input['code'])) {
-            $query->whereRaw('LOWER(supplier_code) LIKE ?', ['%'.mb_strtolower($input['code']).'%']);
-        }
-        if (isset($input['name'])) {
-            $query->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($input['name']).'%']);
-        }
+        $query = Supplier::query()->filter($input);
 
         return SupplierResource::collection($query->orderBy($input['sort'] ?? 'supplier_code', $input['direction'] ?? 'asc')->paginate($input['per_page'] ?? 20)->withQueryString());
     }

@@ -152,3 +152,16 @@
 - SQLite結果: Ticket 011は11 tests / 85 assertions、全テストは172 tests / 792 assertionsで成功した。
 - Performance対応: DB集約、原価事前集約サブクエリ、既存index利用、最大366日、商品limit上限、nested eager load不使用により無制限取得とN+1を避けた。
 - 未決事項: ADR-015記載の閲覧権限分離、店舗/カテゴリ/時間帯分析、取消・返品、税・値引き、集計キャッシュ導入基準。
+
+## 2026-09-05 — Ticket 012R: Ticket 001〜011 ORM / Eloquentリファクタリング
+
+- 目的: Ticket 001〜011の挙動を変えず、通常検索のRaw SQLとModelを迂回するQuery Builder起点をEloquent中心へ整理した。
+- 調査: `src/app`、`src/database`、`src/routes`、`src/tests`のPHP 185ファイルを監査した。変更前は`DB::select` 0、`DB::statement` 70、`selectRaw` 4、`whereRaw` 14、`orderByRaw` 4、`groupByRaw` 1、`DB::raw` 0件だった。
+- Eloquent化: Product / Ingredient / Supplier / Purchase / Receipt / InventoryCount / Recipe / Saleの一覧条件をLocal Scopeへ移し、case-insensitive検索を`whereLike()`、関連検索を`whereHas()`で表現した。Recipe一覧の閲覧範囲も`visibleTo()`へ移した。
+- Controller: 8つの一覧Controllerと在庫一覧からRaw検索および複雑な条件組立てを除去し、検証済み入力をModel Scopeへ渡す構造にした。既存のsort、pagination、eager load、Resourceは維持した。
+- Relation / Enum: `Recipe::activeVersion()`のACTIVE文字列を`RecipeVersionStatus`へ置換した。既存Relationは必要な関連を網羅していたため、不要な逆Relationは追加していない。
+- Dashboard Service: salesと原価サブクエリを`Sale::query()` / `SaleItemCost::query()`起点へ変更し、日付bucketの並び順は選択aliasへの`orderBy()`へ置換した。SUM / COUNT DISTINCT / GROUP BYはDB集約を維持した。
+- Query Builder / migration: 新規Query Builder専用処理やmigration変更はない。transaction、lock順序、在庫・原価・snapshotロジックは変更していない。
+- 残存Raw SQL: migrationのPostgreSQL CHECK・部分UNIQUE INDEX、SQLite trigger・互換DDL、Dashboardの日/月bucketと集約式、sort_order null-lastのDB共通順序式を残した。いずれもSchema Builderでの同等表現またはDB集約性能・両DB同一順序の維持が困難なためである。
+- N+1 / 性能: 既存`with()` / `load()`を維持し、追加ScopeはSQL条件へコンパイルされる。Dashboardは全件loadせず、集約サブクエリとDB側集計を継続する。
+- 検証結果: PostgreSQLは`migrate:fresh --seed`と全172 tests / 792 assertions、SQLiteも全172 tests / 792 assertionsが成功した。Pint（199 files）、npm build、`git diff --check`も成功した。

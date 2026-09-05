@@ -21,24 +21,7 @@ class PurchaseController extends Controller
     {
         Gate::authorize('viewAny', Purchase::class);
         $input = $request->validated();
-        $query = Purchase::query()->with(['supplier', 'createdBy']);
-        if (isset($input['purchase_no'])) {
-            $query->whereRaw('LOWER(purchase_no) LIKE ?', ['%'.mb_strtolower($input['purchase_no']).'%']);
-        }
-        if (isset($input['supplier'])) {
-            $query->whereHas('supplier', fn ($supplier) => $supplier->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($input['supplier']).'%'])->orWhereRaw('LOWER(supplier_code) LIKE ?', ['%'.mb_strtolower($input['supplier']).'%']));
-        }
-        if (isset($input['status'])) {
-            $query->where('status', $input['status']);
-        }
-        foreach (['purchase_date', 'expected_date'] as $field) {
-            if (isset($input["{$field}_from"])) {
-                $query->whereDate($field, '>=', $input["{$field}_from"]);
-            }
-            if (isset($input["{$field}_to"])) {
-                $query->whereDate($field, '<=', $input["{$field}_to"]);
-            }
-        }
+        $query = Purchase::query()->with(['supplier', 'createdBy'])->filter($input);
 
         return PurchaseResource::collection($query->orderBy($input['sort'] ?? 'purchase_date', $input['direction'] ?? 'desc')->paginate($input['per_page'] ?? 20)->withQueryString());
     }

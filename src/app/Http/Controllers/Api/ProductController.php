@@ -19,16 +19,7 @@ class ProductController extends Controller
     {
         Gate::authorize('viewAny', Product::class);
         $input = $request->validate(['active' => ['sometimes', 'in:0,1,all'], 'code' => ['sometimes', 'string', 'max:30'], 'name' => ['sometimes', 'string', 'max:120'], 'sort' => ['sometimes', 'in:product_code,name,category_code,selling_price,tax_rate,active,created_at'], 'direction' => ['sometimes', 'in:asc,desc'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
-        $query = Product::query()->with('standardRecipe.activeVersion');
-        if (($input['active'] ?? '1') !== 'all') {
-            $query->where('active', ($input['active'] ?? '1') === '1');
-        }
-        if (isset($input['code'])) {
-            $query->whereRaw('LOWER(product_code) LIKE ?', ['%'.mb_strtolower($input['code']).'%']);
-        }
-        if (isset($input['name'])) {
-            $query->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($input['name']).'%']);
-        }
+        $query = Product::query()->with('standardRecipe.activeVersion')->filter($input);
 
         return ProductResource::collection($query->orderBy($input['sort'] ?? 'product_code', $input['direction'] ?? 'asc')->paginate($input['per_page'] ?? 20)->withQueryString());
     }

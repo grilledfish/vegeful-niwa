@@ -16,13 +16,7 @@ class InventoryController extends Controller
     {
         Gate::authorize('viewAny', Receipt::class);
         $input = $request->validate(['code' => ['sometimes', 'string', 'max:30'], 'name' => ['sometimes', 'string', 'max:120'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
-        $query = Ingredient::query();
-        if (isset($input['code'])) {
-            $query->whereRaw('LOWER(ingredient_code) LIKE ?', ['%'.mb_strtolower($input['code']).'%']);
-        }
-        if (isset($input['name'])) {
-            $query->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($input['name']).'%']);
-        }
+        $query = Ingredient::query()->search($input);
         $page = $query->orderBy('ingredient_code')->paginate($input['per_page'] ?? 20)->withQueryString();
         $movements = StockMovement::query()->whereIn('ingredient_id', $page->getCollection()->pluck('id'))->get()->groupBy('ingredient_id');
         $page->setCollection($page->getCollection()->map(function (Ingredient $ingredient) use ($movements): array {

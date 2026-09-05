@@ -20,13 +20,10 @@ class InventoryCountController extends Controller
     public function index(Request $request)
     {
         Gate::authorize('viewAny', InventoryCount::class);
-        $query = InventoryCount::query()->with('countedBy');
-        if ($request->filled('status')) {
-            $query->where('status', $request->string('status'));
-        }
-        if ($request->filled('inventory_no')) {
-            $query->whereRaw('LOWER(count_batch_no) LIKE ?', ['%'.mb_strtolower($request->string('inventory_no')).'%']);
-        }
+        $query = InventoryCount::query()->with('countedBy')->filter([
+            'status' => $request->filled('status') ? (string) $request->string('status') : null,
+            'inventory_no' => $request->filled('inventory_no') ? (string) $request->string('inventory_no') : null,
+        ]);
 
         return InventoryCountResource::collection($query->orderByDesc('counted_at')->paginate(min(max($request->integer('per_page', 20), 1), 100)));
     }

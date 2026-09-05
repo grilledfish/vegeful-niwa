@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Enums\SaleStatus;
+use App\Models\Sale;
+use App\Models\SaleItemCost;
 use Carbon\CarbonImmutable;
-use Illuminate\Database\Query\Builder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class DashboardService
@@ -46,18 +48,11 @@ class DashboardService
     public function getProductBreakdown(string $from, string $to, string $sort = 'sales_amount', string $direction = 'desc', ?int $limit = null): array
     {
         $expressions = $this->aggregateExpressions();
-        $sortExpression = match ($sort) {
-            'total_cost' => $expressions['cost'],
-            'gross_profit' => "({$expressions['sales']} - {$expressions['cost']})",
-            'quantity' => $expressions['quantity'],
-            'sale_count' => 'COUNT(DISTINCT sales.id)',
-            default => $expressions['sales'],
-        };
         $query = $this->baseQuery($from, $to)
             ->join('products', 'products.id', '=', 'sale_items.product_id')
-            ->selectRaw("products.id AS product_id, products.name AS product_name, {$expressions['sales']} AS sales_amount, {$expressions['cost']} AS total_cost, {$expressions['quantity']} AS quantity, COUNT(DISTINCT sales.id) AS sale_count")
+            ->selectRaw("products.id AS product_id, products.name AS product_name, {$expressions['sales']} AS sales_amount, {$expressions['cost']} AS total_cost, ({$expressions['sales']} - {$expressions['cost']}) AS gross_profit, {$expressions['quantity']} AS quantity, COUNT(DISTINCT sales.id) AS sale_count")
             ->groupBy('products.id', 'products.name')
-            ->orderByRaw("{$sortExpression} {$direction}")
+            ->orderBy($sort, $direction)
             ->orderBy('products.id');
         if ($limit !== null) {
             $query->limit($limit);
@@ -113,7 +108,7 @@ class DashboardService
         return $this->baseQuery($from, $to)
             ->selectRaw("{$bucket} AS period_key, {$expressions['sales']} AS sales_amount, {$expressions['cost']} AS total_cost, {$expressions['quantity']} AS quantity, COUNT(DISTINCT sales.id) AS sale_count")
             ->groupByRaw($bucket)
-            ->orderByRaw($bucket)
+            ->orderBy('period_key')
             ->get()
             ->map(fn ($row): array => $this->formatAggregate($row, [$label => $row->period_key]))
             ->all();
@@ -122,9 +117,12 @@ class DashboardService
     private function baseQuery(string $from, string $to): Builder
     {
         [$start, $end] = $this->utcBounds($from, $to);
-        $costs = DB::table('sale_item_costs')->selectRaw('sale_item_id, SUM(cost) AS total_cost')->groupBy('sale_item_id');
+        $costs = SaleItemCost::query()
+            ->select('sale_item_id')
+            ->selectRaw('SUM(cost) AS total_cost')
+            ->groupBy('sale_item_id');
 
-        return DB::table('sales')
+        return Sale::query()
             ->join('sale_items', 'sale_items.sale_id', '=', 'sales.id')
             ->leftJoinSub($costs, 'item_costs', fn ($join) => $join->on('item_costs.sale_item_id', '=', 'sale_items.id'))
             ->where('sales.status', SaleStatus::Confirmed->value)

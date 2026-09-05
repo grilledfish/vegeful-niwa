@@ -227,3 +227,20 @@
 - 代替案: 全SaleをEloquentで読みPHP集計する、現在原価を再計算する、UTC日付で集計する、INPUTへ売上のみを別API公開する、期間上限を設けない、集計キャッシュテーブルを追加する。
 - 影響範囲: DashboardService / Policy / Request / Controller / Resource / API、Vueダッシュボード、Feature Test。販売確定・在庫・原価snapshotの書込み処理は変更しない。
 - 今後の確認: 売上のみ閲覧ロールの分離、店舗別・カテゴリ別・時間帯別分析、取消・返品の集計符号、税・値引き後指標、集計キャッシュ・materialized viewの導入閾値を業務責任者が承認すること。
+
+## ADR-016: Ticket 012R ORM / Eloquentリファクタリング方針
+
+- 状態: 採用
+- 決定日: 2026-09-05
+- 論点: Laravelらしい実装へ整理しながら、既存API、DB制約、集計性能、在庫・原価処理の整合性を維持する必要がある。
+- 決定:
+  - 通常の検索・絞り込みはEloquent Model、Relation、Local Scopeを優先し、Controllerは認可・入力受領・Scope適用・Resource返却に限定する。
+  - 対応Modelがある集計クエリはModel起点とする。複数テーブル集計と集約サブクエリにはQuery Builder機能を許容する。
+  - Raw SQLは最終手段とし、PostgreSQL部分UNIQUE INDEX、SQLite trigger・互換DDL、Schema Builderで表現できないCHECK、日別・月別DB集約式に限定する。
+  - DashboardはORM純化よりDB側SUM / COUNT / GROUP BYによる性能を優先し、全件をPHP Collectionへ読み込まない。
+  - RelationはAPIで必要なものを`with()` / `load()`し、foreach内のRelation queryを追加しない。N+1を増やさない。
+  - APIのfield、decimal表現、null、status、nested構造、HTTP status、およびPolicy結果は変更しない。
+  - transaction境界、`lockForUpdate()`の対象・順序、BCMath、在庫・移動平均原価・snapshot処理は変更しない。
+- 判断理由: SQL直書きを削減しつつ、DBが保証している競合制御・制約と大量データ向け集計性能を毀損しないため。
+- 代替案: Raw SQLを完全撤廃する、全集計をPHPで行う、Repository層を新設する、既存migrationを新規migrationへ置換する。
+- 影響範囲: 一覧Controller、対象Model Scope、RecipeのACTIVE Relation、DashboardService、ドキュメント。API・DB schema・Vue・業務ロジックは不変。

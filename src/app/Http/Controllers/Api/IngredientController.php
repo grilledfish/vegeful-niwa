@@ -16,16 +16,7 @@ class IngredientController extends Controller
     {
         Gate::authorize('viewAny', Ingredient::class);
         $input = $request->validate(['active' => ['sometimes', 'in:0,1,all'], 'code' => ['sometimes', 'string', 'max:30'], 'name' => ['sometimes', 'string', 'max:120'], 'sort' => ['sometimes', 'in:ingredient_code,name,base_unit,standard_cost,moving_avg_cost,minimum_stock,safety_stock,active,created_at'], 'direction' => ['sometimes', 'in:asc,desc'], 'per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
-        $query = Ingredient::query();
-        if (($input['active'] ?? '1') !== 'all') {
-            $query->where('active', ($input['active'] ?? '1') === '1');
-        }
-        if (isset($input['code'])) {
-            $query->whereRaw('LOWER(ingredient_code) LIKE ?', ['%'.mb_strtolower($input['code']).'%']);
-        }
-        if (isset($input['name'])) {
-            $query->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($input['name']).'%']);
-        }
+        $query = Ingredient::query()->filter($input);
 
         return IngredientResource::collection($query->orderBy($input['sort'] ?? 'ingredient_code', $input['direction'] ?? 'asc')->paginate($input['per_page'] ?? 20)->withQueryString());
     }

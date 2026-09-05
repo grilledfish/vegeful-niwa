@@ -21,22 +21,7 @@ class ReceiptController extends Controller
     {
         Gate::authorize('viewAny', Receipt::class);
         $input = $request->validated();
-        $query = Receipt::query()->with(['purchase.supplier', 'receivedBy']);
-        if (isset($input['receipt_no'])) {
-            $query->whereRaw('LOWER(receipt_no) LIKE ?', ['%'.mb_strtolower($input['receipt_no']).'%']);
-        }
-        if (isset($input['purchase_no'])) {
-            $query->whereHas('purchase', fn ($purchase) => $purchase->whereRaw('LOWER(purchase_no) LIKE ?', ['%'.mb_strtolower($input['purchase_no']).'%']));
-        }
-        if (isset($input['status'])) {
-            $query->where('status', $input['status']);
-        }
-        if (isset($input['business_date_from'])) {
-            $query->whereDate('business_date', '>=', $input['business_date_from']);
-        }
-        if (isset($input['business_date_to'])) {
-            $query->whereDate('business_date', '<=', $input['business_date_to']);
-        }
+        $query = Receipt::query()->with(['purchase.supplier', 'receivedBy'])->filter($input);
 
         return ReceiptResource::collection($query->orderBy($input['sort'] ?? 'received_at', $input['direction'] ?? 'desc')->paginate($input['per_page'] ?? 20)->withQueryString());
     }
