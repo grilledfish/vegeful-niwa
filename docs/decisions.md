@@ -283,3 +283,15 @@
 - 代替案: 提案からPurchaseを自動作成する、DRAFT Purchaseを暗黙生成する、SALEとWASTEを合算する、現在庫をキャッシュ列へ保存する、発注単位列を先行追加する。
 - 影響範囲: Ingredient purchaseItems Relation、ReorderSuggestionService、API / Policy / Request / Resource、発注提案Vue、Feature Test。Purchase書込み、在庫、moving_avg_cost、SaleItemCostは変更しない。
 - 今後の確認: Supplierの標準仕入先・最低発注量・発注単位、最新単価の正式正本、発注残に含めるDRAFTの扱い、Ticket 014のPurchase下書き変換と選択履歴。
+
+## ADR-019: Ticket 014 発注提案からPurchase下書き作成
+
+- 状態: 暫定採用
+- 決定日: 2026-09-06
+- 発注提案は自動発注ではなく、ユーザーが明示的に選択した材料だけをDRAFT Purchaseへ変換する。作成時にPurchaseをORDEREDへ進めず、StockMovement・Receiptも作成しない。
+- 作成直前に`ReorderSuggestionService`で最新状態を再計算し、Supplier・発注要否・単価の基礎値をサーバーで検証する。クライアントのSupplier IDや推奨数量は正本としない。
+- 選択材料はサーバー解決したSupplier単位にグループ化し、Supplierごとに1 Purchaseを作成する。Supplier未設定、重複Ingredient、最新提案で発注不要となった材料は拒否する。
+- quantityは推奨量を初期値とするが、発注権限を持つユーザーによる明示的な上書きを許可する。unit_priceも推定単価を初期値とし、既存Purchase入力規則の範囲で上書きを許可する。
+- 複数Supplierの作成は単一transactionで囲み、途中失敗時に部分的なDRAFT Purchaseを残さない。二重送信はUIの作成中disabledで抑制し、HTTP Idempotency-Keyは後続課題とする。
+- Ticket 013の定義どおりDRAFT Purchaseは発注残に含めない。実際の発注残と推奨量への反映はPurchaseをORDEREDへ確定した時点とする。
+- Eloquent Model / Relation / 既存PurchaseServiceを優先し、Ticket 014では新規Migration・Raw SQLを追加しない。

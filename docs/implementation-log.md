@@ -193,3 +193,13 @@
 - ORM / Performance: Ticket 013追加コードにRaw SQLはない。Ingredient側の在庫・使用量は既存`withSum()`、発注残はPurchaseItemの一括Eloquent取得と`with('purchase.supplier')`で処理し、IngredientごとのN+1を避けた。read-onlyのためtransaction / lockは使用していない。
 - Test: `ReorderSuggestionTest` 8 tests / 44 assertionsを追加。部分入荷、完了・取消除外、在庫・使用量・目標・推奨量、発注残抑制、4段階優先度、Supplier未設定、推定金額、フィルタ、権限、read-onlyを確認した。
 - 実行結果: PostgreSQLは`migrate:fresh --seed`、Ticket 013の8 tests / 44 assertions、全188 tests / 888 assertionsが成功した。SQLiteもTicket 013の8 tests / 44 assertions、全188 tests / 888 assertionsが成功した。Pint（211 files）、npm build、`git diff --check`も成功した。
+
+## 2026-09-06 — Ticket 014: 発注提案からPurchase下書き作成
+
+- Service: `ReorderPurchaseService`を追加し、選択されたIngredientをサーバー側で最新の`ReorderSuggestionService`へ再照会した。仕入先、発注要否、利用可能な仕入先を再検証し、Supplierごとに1件のDRAFT PurchaseとPurchaseItemを作成する。
+- 入力: quantityは推奨数量を初期値としつつユーザー上書きを許可し、unit_priceは推定単価を初期値として任意上書きを許可する。Supplier IDはクライアント値を使用せず、提案から解決する。同一Ingredient重複、0以下数量、存在しないIngredientはForm Requestで拒否する。
+- Transaction / rollback: 複数Supplier分の作成を外側の単一`DB::transaction()`で囲み、部分成功を防止した。既存`PurchaseService`のDRAFT作成フローを再利用し、StockMovement・Receiptは作成しない。
+- API / Policy: `POST /api/reorder-suggestions/create-purchases`を追加した。`PurchasePolicy::create`を通し、発注提案閲覧だけのREVIEWERや一般USERは作成できない。既存`PurchaseResource`をレスポンスへ再利用する。
+- Vue: 発注提案一覧に行選択、数量・単価入力、仕入先表示、選択件数、確認ダイアログ、二重送信防止、作成結果通知、作成後再取得を追加した。仕入先未設定行は選択不可とした。
+- Test: `ReorderPurchaseTest`を追加し、DRAFT作成、Supplier grouping、数量・単価上書き、再計算、Supplier未設定、重複・不正入力、権限、StockMovement非作成、失敗時の部分作成防止を確認する。
+- PostgreSQL / SQLite: 既存Purchase構造とEloquent/Serviceのみを利用し、DB固有SQL・Migrationを追加していない。Ticket 013で定めたDRAFTを発注残へ含めない方針を維持するため、作成直後のopen_purchase_quantityはORDERED化まで増加しない。
