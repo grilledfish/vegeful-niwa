@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\IngredientController;
 use App\Http\Controllers\Api\InventoryAdjustmentController;
 use App\Http\Controllers\Api\InventoryController;
@@ -19,6 +20,11 @@ use App\Http\Controllers\Api\WasteController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function (): void {
+    Route::get('dashboard/sales-summary', [DashboardController::class, 'summary']);
+    Route::get('dashboard/sales-daily', [DashboardController::class, 'daily']);
+    Route::get('dashboard/sales-monthly', [DashboardController::class, 'monthly']);
+    Route::get('dashboard/products', [DashboardController::class, 'products']);
+    Route::get('dashboard/top-products', [DashboardController::class, 'topProducts']);
     Route::apiResource('products', ProductController::class)->except('destroy');
     Route::get('product-recipes', [ProductRecipeController::class, 'index']);
     Route::apiResource('ingredients', IngredientController::class)->except('destroy');

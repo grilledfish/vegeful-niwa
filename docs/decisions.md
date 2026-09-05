@@ -207,3 +207,23 @@
 - 代替案: 現在Recipe/原価から都度再計算する、SaleItemへ原価合計を重複保存する、Sale単位で材料movementを集約する、負在庫を一律禁止する、粗利率をDBへ保存する。
 - 影響範囲: sale_item_costs、stock_movements部分UNIQUE、SaleItem relation、SaleService / SaleInventoryService、Sale Resource、Vue販売詳細、Feature Test。moving_avg_costの値自体は変更しない。
 - 今後の確認: 負在庫警告UIと運用切替、取消・返品時の逆movementと原価、材料使用量丸めの正式規則、税・値引き込み粗利、原価閲覧権限の細分化、監査ログ、HTTP Idempotency-Keyを業務責任者が承認すること。
+
+## ADR-015: Ticket 011 売上・原価・粗利ダッシュボード
+
+- 状態: 暫定採用
+- 決定日: 2026-09-05
+- 論点: 集計対象・日時境界・原価正本・DB集約方式・粗利率・前期間・検索上限・経営情報の閲覧権限を定める必要がある。
+- 仮決定:
+  - 集計対象は`Sale.status = CONFIRMED`のみとし、DRAFTは売上・原価・数量・件数のすべてから除外する。
+  - 集計日時は`sales.sold_at`を基準とし、from/toをAsia/Tokyoの暦日としてUTC半開区間へ変換する。日別・月別bucketもAsia/Tokyoへ変換してから生成する。
+  - 原価の正本は`SaleItemCost.cost` snapshotとし、現在のIngredient.moving_avg_costやRecipeから過去原価を再計算しない。
+  - SaleItemCostをSaleItem単位で先にSUMするサブクエリを作り、sales / sale_itemsとの結合後にSUM・COUNT DISTINCT・GROUP BYをDBで行う。材料明細数による売上・数量の重複とN+1を防ぐ。
+  - PostgreSQLとSQLiteの違いはService内の日付bucket式だけに閉じ込める。PostgreSQLは`timezone` / `to_char`、SQLiteは`strftime(..., '+9 hours')`を使う。
+  - 粗利は売上－snapshot原価、粗利率は粗利÷売上×100をTicket 010と同じ符号対応四捨五入で小数第2位とする。売上0はnullとする。
+  - 前期間は指定期間と同じ暦日数で、from直前の日を終端とする連続期間とする。増減率は`(current - previous) / previous × 100`、previous 0はnull、粗利率はpercentage point差とする。
+  - 任意期間は両端を含め最大366日、商品limitは1〜100とする。
+  - 売上・原価・粗利は一体の経営ダッシュボードとしてADMIN / OWNER / REVIEWERだけに公開し、INPUT / BUYER / USERには公開しない。
+- 判断理由: 固定済み販売実績を正確かつ効率的に集計し、DB差異・タイムゾーン境界・原価情報漏えいをServiceとPolicyの境界で制御するため。
+- 代替案: 全SaleをEloquentで読みPHP集計する、現在原価を再計算する、UTC日付で集計する、INPUTへ売上のみを別API公開する、期間上限を設けない、集計キャッシュテーブルを追加する。
+- 影響範囲: DashboardService / Policy / Request / Controller / Resource / API、Vueダッシュボード、Feature Test。販売確定・在庫・原価snapshotの書込み処理は変更しない。
+- 今後の確認: 売上のみ閲覧ロールの分離、店舗別・カテゴリ別・時間帯別分析、取消・返品の集計符号、税・値引き後指標、集計キャッシュ・materialized viewの導入閾値を業務責任者が承認すること。

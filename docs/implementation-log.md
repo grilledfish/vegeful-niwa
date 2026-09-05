@@ -136,3 +136,19 @@
 - PostgreSQL結果: `migrate:fresh --seed`成功。Ticket 010は13 tests / 64 assertions、全テストは161 tests / 707 assertionsで成功した。
 - SQLite結果: Ticket 010は13 tests / 64 assertions、全テストは161 tests / 707 assertionsで成功した。
 - 未決事項: ADR-014記載の負在庫警告・運用切替、取消・返品、正式な数量/金額端数、税・値引き、原価閲覧権限、監査ログ、Idempotency-Key。
+
+## 2026-09-05 — Ticket 011: 売上・原価・粗利ダッシュボード
+
+- 実装内容: CONFIRMED販売を対象とする期間summary、日別、月別、商品別、売上/粗利上位商品、同日数の前期間比較を追加した。需要予測、在庫予測、返品、税・決済は追加していない。
+- Migration / index: 新規migrationなし。既存の`sales(status, sold_at)`、sale_itemsのsale/product FKおよび`(sale_id, sort_order)`、sale_item_costsのsale_item先頭UNIQUE/FK indexを利用し、重複indexを追加していない。
+- Dashboard Service / SQL: SaleItemCostをSaleItem単位でSUMするサブクエリとsales / sale_items / productsを結合し、SUM、COUNT DISTINCT、GROUP BY、ORDER BY、LIMITをDB側で処理する。原価明細やSaleをEloquentで全件loadしない。
+- 日時: from/toをAsia/Tokyoの開始時刻からUTC半開区間へ変換する。日・月bucketはPostgreSQLのtimezone/to_charとSQLiteのstrftime +9 hoursをService内で切り替える。
+- 集計: 売上、snapshot原価、粗利、粗利率、販売数量、販売件数をdecimal文字列中心で返す。粗利率と増減率は小数第2位四捨五入、売上または前期間値0はnullとする。前期間は指定期間直前の同日数とする。
+- API / Validation: sales-summary、sales-daily、sales-monthly、products、top-productsの5 APIを追加した。from/to必須、順序、最大366日、sort/direction、limit 1〜100をForm Requestで検証する。
+- Policy: DashboardPolicyを追加し、経営情報をADMIN / OWNER / REVIEWERへ限定した。ControllerはGateを通しrole文字列を比較しない。
+- Vue: ダッシュボードを追加し、今日・昨日・今月・先月・任意期間、6 KPIカード、前期間比、売上上位5商品、日別・月別・商品別表、loading/error/0件表示へ対応した。新規チャート依存は追加していない。
+- Test: `SalesDashboardTest` 11 tests / 85 assertionsを追加した。CONFIRMED限定、DRAFT除外、複数材料の重複防止、日/月/商品別、順位/limit、前期間、0除算、snapshot不変、JST境界、期間Validation、権限を網羅した。
+- PostgreSQL結果: `migrate:fresh --seed`成功。Ticket 011は11 tests / 85 assertions、全テストは172 tests / 792 assertionsで成功した。
+- SQLite結果: Ticket 011は11 tests / 85 assertions、全テストは172 tests / 792 assertionsで成功した。
+- Performance対応: DB集約、原価事前集約サブクエリ、既存index利用、最大366日、商品limit上限、nested eager load不使用により無制限取得とN+1を避けた。
+- 未決事項: ADR-015記載の閲覧権限分離、店舗/カテゴリ/時間帯分析、取消・返品、税・値引き、集計キャッシュ導入基準。

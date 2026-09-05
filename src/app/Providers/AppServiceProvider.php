@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Policies\DashboardPolicy;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -21,6 +22,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        Gate::define('viewDashboard', [DashboardPolicy::class, 'view']);
         foreach (['ADMIN', 'OWNER', 'BUYER', 'INPUT', 'REVIEWER', 'USER'] as $role) {
             Gate::define("role.$role", fn (User $user): bool => $user->hasRole($role));
         }
