@@ -295,3 +295,14 @@
 - 複数Supplierの作成は単一transactionで囲み、途中失敗時に部分的なDRAFT Purchaseを残さない。二重送信はUIの作成中disabledで抑制し、HTTP Idempotency-Keyは後続課題とする。
 - Ticket 013の定義どおりDRAFT Purchaseは発注残に含めない。実際の発注残と推奨量への反映はPurchaseをORDEREDへ確定した時点とする。
 - Eloquent Model / Relation / 既存PurchaseServiceを優先し、Ticket 014では新規Migration・Raw SQLを追加しない。
+
+## ADR-020: Ticket 015 Purchase正式発注
+
+- 状態: 採用
+- 決定日: 2026-09-06
+- `DRAFT -> ORDERED`を正式発注とし、`ordered_at`を保存する。既存の`confirm` APIは互換維持し、新しい`order` APIも同じServiceへ委譲する。
+- `ORDERED`以降はSupplier、明細、数量、単価を編集できない。正式発注時はPurchaseとPurchaseItemをロックし、状態を再確認して二重発注を409で拒否する。
+- DRAFTは発注残へ含めず、ORDERED直後から`ordered_quantity - received_quantity`を発注残へ含める。PARTIALは残数量、RECEIVED / CANCELLEDは0とする。
+- 正式発注は入荷を意味しないため、StockMovement、Receipt、Ingredient.moving_avg_costは変更しない。入荷時のReceipt確定処理だけが在庫・原価を更新する。
+- 推奨発注量は意思決定支援値であり上限ではないため、推奨量を超える数量の正式発注を許可する。
+- 正式発注処理はEloquent、`lockForUpdate()`、単一transactionを使用し、Controllerには業務ロジックを置かない。

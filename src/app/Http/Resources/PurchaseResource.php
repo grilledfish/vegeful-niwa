@@ -12,7 +12,7 @@ class PurchaseResource extends JsonResource
         return [
             'id' => $this->id, 'purchase_no' => $this->purchase_no, 'supplier_id' => $this->supplier_id,
             'supplier' => $this->whenLoaded('supplier', fn () => ['id' => $this->supplier->id, 'supplier_code' => $this->supplier->supplier_code, 'name' => $this->supplier->name, 'active' => $this->supplier->active]),
-            'status' => $this->status->value, 'purchase_date' => $this->purchase_date->format('Y-m-d'), 'expected_date' => $this->expected_date?->format('Y-m-d'),
+            'status' => $this->status->value, 'purchase_date' => $this->purchase_date->format('Y-m-d'), 'expected_date' => $this->expected_date?->format('Y-m-d'), 'ordered_at' => $this->ordered_at?->toISOString(),
             'total_amount' => $this->total_amount, 'remarks' => $this->remarks, 'items' => PurchaseItemResource::collection($this->whenLoaded('items')),
             'created_by' => $this->created_by, 'creator' => $this->whenLoaded('createdBy', fn () => ['id' => $this->createdBy->id, 'display_name' => $this->createdBy->display_name]),
             'confirmed_by' => $this->confirmed_by, 'confirmed_at' => $this->confirmed_at?->toISOString(),

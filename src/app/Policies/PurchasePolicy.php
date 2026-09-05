@@ -32,6 +32,11 @@ class PurchasePolicy
         return $user->hasAnyRole(['ADMIN', 'OWNER', 'BUYER']);
     }
 
+    public function order(User $user, Purchase $purchase): bool
+    {
+        return $this->confirm($user, $purchase);
+    }
+
     public function cancel(User $user, Purchase $purchase): bool
     {
         return $user->hasAnyRole(['ADMIN', 'OWNER', 'BUYER']);

@@ -40,20 +40,33 @@ class PurchaseService
         });
     }
 
-    public function confirm(Purchase $purchase, User $user): Purchase
+    public function orderPurchase(Purchase $purchase, User $user): Purchase
     {
         return DB::transaction(function () use ($purchase, $user): Purchase {
             $locked = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
             if ($locked->status !== PurchaseStatus::Draft) {
                 throw new PurchaseStateException('下書き状態の発注のみ確定できます。');
             }
-            $locked->update(['status' => PurchaseStatus::Ordered, 'confirmed_by' => $user->id, 'confirmed_at' => now()]);
-            if (! $locked->items()->exists()) {
+            $items = $locked->items()->lockForUpdate()->get();
+            if (! $locked->supplier()->exists()) {
+                throw new PurchaseStateException('仕入先が存在しないため発注できません。');
+            }
+            if ($items->isEmpty()) {
                 throw new PurchaseStateException('発注確定には1件以上の明細が必要です。');
             }
+            if ($items->contains(fn ($item): bool => bccomp($item->ordered_quantity, '0.000', 3) <= 0 || bccomp($item->unit_price, '0.0000', 4) < 0)) {
+                throw new PurchaseStateException('発注明細の数量・単価が不正です。');
+            }
+            $orderedAt = now();
+            $locked->update(['status' => PurchaseStatus::Ordered, 'ordered_at' => $orderedAt, 'confirmed_by' => $user->id, 'confirmed_at' => $orderedAt]);
 
             return $locked->load($this->relations());
         });
+    }
+
+    public function confirm(Purchase $purchase, User $user): Purchase
+    {
+        return $this->orderPurchase($purchase, $user);
     }
 
     public function cancel(Purchase $purchase, User $user, ?string $reason): Purchase

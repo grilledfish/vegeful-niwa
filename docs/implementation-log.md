@@ -203,3 +203,16 @@
 - Vue: 発注提案一覧に行選択、数量・単価入力、仕入先表示、選択件数、確認ダイアログ、二重送信防止、作成結果通知、作成後再取得を追加した。仕入先未設定行は選択不可とした。
 - Test: `ReorderPurchaseTest`を追加し、DRAFT作成、Supplier grouping、数量・単価上書き、再計算、Supplier未設定、重複・不正入力、権限、StockMovement非作成、失敗時の部分作成防止を確認する。
 - PostgreSQL / SQLite: 既存Purchase構造とEloquent/Serviceのみを利用し、DB固有SQL・Migrationを追加していない。Ticket 013で定めたDRAFTを発注残へ含めない方針を維持するため、作成直後のopen_purchase_quantityはORDERED化まで増加しない。
+
+## 2026-09-06 — Ticket 015: Purchase正式発注・発注残連携
+
+- Migration: `purchases.ordered_at`を追加するMigrationを作成した。既存migrationは変更していない。
+- Service / 状態遷移: `PurchaseService::orderPurchase()`を追加し、PurchaseとPurchaseItemを`lockForUpdate()`でロックしてDRAFTのみをORDEREDへ遷移させる。既存`confirm()`は互換のため同Serviceへ委譲する。
+- 発注条件: Supplier存在、明細1件以上、数量正数、単価非負をtransaction内で検証する。ordered_at、confirmed_at、confirmed_byを同時に設定する。
+- API / Policy: 既存`POST /api/purchases/{purchase}/confirm`を維持し、`POST /api/purchases/{purchase}/order`を追加した。`PurchasePolicy::confirm/order`でADMIN / OWNER / BUYERのみ正式発注を許可する。
+- Immutable / 発注残: ORDERED以降は既存PurchaseServiceのDRAFT限定更新制御でSupplier・Ingredient・数量・単価を変更不可とした。ReorderSuggestionServiceは既存どおりORDERED / PARTIALだけを発注残へ含めるため、ORDERED直後から反映される。
+- 在庫境界: 正式発注ではStockMovement、Receipt、moving_avg_costを変更しない。入荷確定は既存ReceiptServiceへ委譲する。
+- Vue: Purchase詳細に正式発注確認、仕入先・明細数・総額表示、処理中disabled、ordered_at表示を追加した。ORDERED後は編集・明細操作を表示しない。
+- Test: `PurchaseOrderingTest` 9 tests / 32 assertionsを追加し、DRAFT→ORDERED、ordered_at、発注残、Ticket 014連携、再発注拒否、immutable、権限、rollback、在庫非変更を検証した。既存PurchaseMasterTestとも回帰確認した。
+- ORM / Raw SQL: Ticket 015追加コードにRaw SQLはない。既存Purchase / PurchaseItem Relationとtransactionを利用している。
+- 実行結果: PostgreSQLは`migrate:fresh --seed`、Ticket 015の9 tests / 32 assertions、全204 tests / 953 assertionsが成功した。SQLiteもTicket 015の9 tests / 32 assertions、全204 tests / 953 assertionsが成功した。Pint、npm build、`git diff --check`も成功した。

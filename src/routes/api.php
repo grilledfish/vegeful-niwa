@@ -33,6 +33,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::apiResource('ingredients', IngredientController::class)->except('destroy');
     Route::apiResource('suppliers', SupplierController::class)->except('destroy');
     Route::post('purchases/{purchase}/confirm', [PurchaseController::class, 'confirm']);
+    Route::post('purchases/{purchase}/order', [PurchaseController::class, 'order']);
     Route::post('purchases/{purchase}/cancel', [PurchaseController::class, 'cancel']);
     Route::apiResource('purchases', PurchaseController::class)->except('destroy');
     Route::post('receipts/{receipt}/confirm', [ReceiptController::class, 'confirm']);

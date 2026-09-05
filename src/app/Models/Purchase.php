@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['purchase_no', 'supplier_id', 'purchase_date', 'expected_date', 'status', 'total_amount', 'remarks', 'created_by', 'confirmed_by', 'confirmed_at', 'cancelled_by', 'cancelled_at', 'cancellation_reason'])]
+#[Fillable(['purchase_no', 'supplier_id', 'purchase_date', 'expected_date', 'status', 'ordered_at', 'total_amount', 'remarks', 'created_by', 'confirmed_by', 'confirmed_at', 'cancelled_by', 'cancelled_at', 'cancellation_reason'])]
 class Purchase extends Model
 {
     /** @use HasFactory<PurchaseFactory> */
@@ -58,6 +58,6 @@ class Purchase extends Model
 
     protected function casts(): array
     {
-        return ['purchase_date' => 'date', 'expected_date' => 'date', 'status' => PurchaseStatus::class, 'total_amount' => 'decimal:2', 'confirmed_at' => 'datetime', 'cancelled_at' => 'datetime'];
+        return ['purchase_date' => 'date', 'expected_date' => 'date', 'status' => PurchaseStatus::class, 'total_amount' => 'decimal:2', 'ordered_at' => 'datetime', 'confirmed_at' => 'datetime', 'cancelled_at' => 'datetime'];
     }
 }

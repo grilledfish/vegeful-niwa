@@ -51,7 +51,14 @@ class PurchaseController extends Controller
     {
         Gate::authorize('confirm', $purchase);
 
-        return new PurchaseResource($this->service->confirm($purchase, $request->user()));
+        return new PurchaseResource($this->service->orderPurchase($purchase, $request->user()));
+    }
+
+    public function order(ConfirmPurchaseRequest $request, Purchase $purchase): PurchaseResource
+    {
+        Gate::authorize('order', $purchase);
+
+        return new PurchaseResource($this->service->orderPurchase($purchase, $request->user()));
     }
 
     public function cancel(CancelPurchaseRequest $request, Purchase $purchase): PurchaseResource
