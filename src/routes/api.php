@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\IngredientController;
 use App\Http\Controllers\Api\InventoryAdjustmentController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\InventoryCountController;
+use App\Http\Controllers\Api\InventoryDashboardController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductRecipeController;
 use App\Http\Controllers\Api\PurchaseController;
@@ -36,6 +37,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('receipts/{receipt}/cancel', [ReceiptController::class, 'cancel']);
     Route::apiResource('receipts', ReceiptController::class)->except('destroy');
     Route::get('inventory', [InventoryController::class, 'index']);
+    Route::get('inventory-dashboard/summary', [InventoryDashboardController::class, 'summary']);
+    Route::get('inventory-dashboard/ingredients', [InventoryDashboardController::class, 'ingredients']);
+    Route::get('inventory-dashboard/low-stock', [InventoryDashboardController::class, 'lowStock']);
     Route::get('ingredients/{ingredient}/stock-movements', [InventoryController::class, 'movements']);
     Route::post('inventory-counts/{inventoryCount}/confirm', [InventoryCountController::class, 'confirm']);
     Route::post('inventory-counts/{inventoryCount}/cancel', [InventoryCountController::class, 'cancel']);

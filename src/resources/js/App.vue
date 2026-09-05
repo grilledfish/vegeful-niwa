@@ -11,6 +11,7 @@ import InventoryOperationsPage from './pages/InventoryOperationsPage.vue';
 import RecipePage from './pages/RecipePage.vue';
 import SalePage from './pages/SalePage.vue';
 import DashboardPage from './pages/DashboardPage.vue';
+import InventoryDashboardPage from './pages/InventoryDashboardPage.vue';
 import { hasAnyRole, masterDefinitions } from './config/masters';
 
 const { user, initialized, loading, fetchUser, logout } = useAuth();
@@ -22,7 +23,8 @@ const inventoryAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNE
 const inventoryOperationsAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'BUYER', 'INPUT', 'REVIEWER']));
 const salesAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'INPUT', 'REVIEWER']));
 const dashboardAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'REVIEWER']));
-const navigation = computed(() => [...(dashboardAvailable.value ? [['dashboard', 'ダッシュボード']] : []), ...availableMasters.value.map(([key, definition]) => [key, definition.title]), ['recipes', 'レシピ'], ...(salesAvailable.value ? [['sales', '販売']] : []), ...(purchaseAvailable.value ? [['purchases', '発注']] : []), ...(receiptAvailable.value ? [['receipts', '入荷']] : []), ...(inventoryAvailable.value ? [['inventory', '在庫']] : []), ...(inventoryOperationsAvailable.value ? [['inventory-operations', '棚卸・廃棄・調整']] : [])]);
+const inventoryDashboardAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'BUYER', 'INPUT', 'REVIEWER']));
+const navigation = computed(() => [...(dashboardAvailable.value ? [['dashboard', 'ダッシュボード']] : []), ...(inventoryDashboardAvailable.value ? [['inventory-dashboard', '在庫ダッシュボード']] : []), ...availableMasters.value.map(([key, definition]) => [key, definition.title]), ['recipes', 'レシピ'], ...(salesAvailable.value ? [['sales', '販売']] : []), ...(purchaseAvailable.value ? [['purchases', '発注']] : []), ...(receiptAvailable.value ? [['receipts', '入荷']] : []), ...(inventoryAvailable.value ? [['inventory', '在庫']] : []), ...(inventoryOperationsAvailable.value ? [['inventory-operations', '棚卸・廃棄・調整']] : [])]);
 const currentKey = computed(() => navigation.value.some(([key]) => key === selectedMaster.value) ? selectedMaster.value : navigation.value[0]?.[0]);
 const currentMaster = computed(() => availableMasters.value.find(([key]) => key === currentKey.value));
 
@@ -40,6 +42,7 @@ onMounted(fetchUser);
             </nav>
             <MasterPage v-if="currentMaster" :key="currentMaster[0]" :definition="currentMaster[1]" :user="user" />
             <DashboardPage v-else-if="currentKey === 'dashboard'" />
+            <InventoryDashboardPage v-else-if="currentKey === 'inventory-dashboard'" />
             <PurchasePage v-else-if="currentKey === 'purchases'" :user="user" />
             <ReceiptPage v-else-if="currentKey === 'receipts'" :user="user" />
             <InventoryPage v-else-if="currentKey === 'inventory'" />

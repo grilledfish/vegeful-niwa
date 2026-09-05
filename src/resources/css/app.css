@@ -172,6 +172,12 @@ th { color: #526759; background: #f5f8f2; font-size: .75rem; }
 .kpi-card span, .kpi-card small { color: #607064; }
 .kpi-card strong { font-size: 1.45rem; color: #254f31; }
 .dashboard-section { margin-top: 1.5rem; }
+.inventory-dashboard-page td small { display: block; color: #6d7c72; }
+.stock-state { display: inline-flex; padding: .25rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 700; white-space: nowrap; }
+.stock-state--negative { color: #8f1d1d; background: #fde8e8; }
+.stock-state--out_of_stock { color: #8b4513; background: #fff0df; }
+.stock-state--low_stock { color: #786000; background: #fff8cc; }
+.stock-state--ok { color: #356441; background: #eff7ea; }
 .top-products { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: .75rem; }
 .top-products article { display: grid; grid-template-columns: auto 1fr; gap: .25rem .6rem; padding: .85rem; border-radius: 10px; background: #f1f7f2; }
 .top-products b { grid-row: span 2; font-size: 1.4rem; color: #4e7959; }

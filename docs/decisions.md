@@ -244,3 +244,23 @@
 - 判断理由: SQL直書きを削減しつつ、DBが保証している競合制御・制約と大量データ向け集計性能を毀損しないため。
 - 代替案: Raw SQLを完全撤廃する、全集計をPHPで行う、Repository層を新設する、既存migrationを新規migrationへ置換する。
 - 影響範囲: 一覧Controller、対象Model Scope、RecipeのACTIVE Relation、DashboardService、ドキュメント。API・DB schema・Vue・業務ロジックは不変。
+
+## ADR-017: Ticket 012 在庫ダッシュボードと不足判定
+
+- 状態: 暫定採用
+- 決定日: 2026-09-05
+- 論点: 現在庫・現在評価額・直近使用量・不足状態をDB間で共通かつN+1なしに集計し、既存の負在庫・過去原価方針と整合させる必要がある。
+- 仮決定:
+  - 現在庫の正本は全`stock_movements.quantity`合計とし、Ingredientへ現在庫を保存しない。Ingredientの`stockMovements` Relationと`withSum()`で取得する。
+  - Ticket 003で既に実装済みの`ingredients.safety_stock numeric(14,3)`、非負CHECK、Form Request、原材料編集UIを再利用し、重複migrationは追加しない。
+  - 状態はPHPのBCMath比較で、負数をNEGATIVE、0をOUT_OF_STOCK、0超かつ安全在庫未満をLOW_STOCK、安全在庫以上をOKとする。安全在庫と等しい場合はOKで、負在庫は0へ補正しない。
+  - 現在評価額は現在庫×現在の`moving_avg_cost`をBCMathで小数第2位へ符号対応四捨五入する。負在庫評価額も合計へ含める。過去販売原価は引き続き`SaleItemCost` snapshotを正本とし再計算しない。
+  - 7日・30日使用量はSALEだけ、30日廃棄量はWASTEだけを条件付き`withSum()`で集計し、APIでは負数movementの符号を正数へ変換する。両者を混在させない。
+  - Asia/Tokyoの暦日から開始日と翌日をCarbonで作り、`business_date >= start AND business_date < tomorrow`の半開区間を使う。DB固有日付関数やRaw SQLは追加しない。
+  - 一覧は全Ingredientを対象とし、無効化済みでも残存在庫を隠さない。状態順はPHP CollectionでNEGATIVE、OUT_OF_STOCK、LOW_STOCK、OKとする。
+  - 閲覧は既存在庫参照権限と揃え、ADMIN / OWNER / BUYER / INPUT / REVIEWERを許可しUSERを拒否する。
+  - Ticket 013は同じServiceの現在庫、安全在庫、7日・30日使用量を発注提案入力として再利用する。Ticket 012では提案数量や自動発注を実装しない。
+- 判断理由: Eloquentの相関SUMで材料数に比例する追加クエリを防ぎ、PostgreSQL / SQLite共通の境界条件と既存在庫・原価正本を維持するため。
+- 代替案: 現在庫をIngredientへキャッシュする、JOINとCASEをRaw SQLで記述する、無効材料を除外する、INPUTから現在評価額を隠す、SALEとWASTEを消費量として合算する。
+- 影響範囲: Ingredient Relation、InventoryDashboard Service / Policy / Request / Controller / Resource / API、Vue在庫ダッシュボード、Feature Test。StockMovement作成、moving_avg_cost、SaleItemCostは変更しない。
+- 今後の確認: 大量材料時のDB側status filtering・cursor pagination、在庫評価額閲覧権限の分離、営業日切替、発注残を含む利用可能在庫、Ticket 013の正式な提案数量式。

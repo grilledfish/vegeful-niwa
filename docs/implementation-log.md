@@ -165,3 +165,17 @@
 - 残存Raw SQL: migrationのPostgreSQL CHECK・部分UNIQUE INDEX、SQLite trigger・互換DDL、Dashboardの日/月bucketと集約式、sort_order null-lastのDB共通順序式を残した。いずれもSchema Builderでの同等表現またはDB集約性能・両DB同一順序の維持が困難なためである。
 - N+1 / 性能: 既存`with()` / `load()`を維持し、追加ScopeはSQL条件へコンパイルされる。Dashboardは全件loadせず、集約サブクエリとDB側集計を継続する。
 - 検証結果: PostgreSQLは`migrate:fresh --seed`と全172 tests / 792 assertions、SQLiteも全172 tests / 792 assertionsが成功した。Pint（199 files）、npm build、`git diff --check`も成功した。
+
+## 2026-09-05 — Ticket 012: 在庫ダッシュボード・在庫不足警告
+
+- Migration / safety stock: 新規migrationなし。Ticket 003で既に存在する`safety_stock numeric(14,3) NOT NULL`と非負CHECK、既存Ingredient cast / fillable / Form Request / Resource / Vue編集欄を再利用した。既存stock_movementsのingredient FK indexも再利用した。
+- Model / Eloquent: Ingredientへ`stockMovements()` hasManyを追加した。現在庫、条件付き7日・30日SALE使用量、30日WASTE量を4つの`withSum()`相関サブクエリで一括取得し、movement全件loadやN+1を避けた。
+- Service: `InventoryDashboardService`へsummary、原材料別一覧、不足一覧、状態判定、現在評価額、JST期間境界、Collection並び替えを実装した。現在庫と使用量は小数第3位、単価は第4位、評価額はBCMathで第2位へ整形する。
+- Current stock / status: 全StockMovement数量合計を正本とし、movementなしは0。NEGATIVE / OUT_OF_STOCK / LOW_STOCK / OKをPHPで判定し、負在庫を補正せず、状態順もSQL CASEを使わずCollectionで処理する。
+- Inventory value / snapshot: 現在庫×現在moving_avg_costを現在評価額とし、負評価も合計へ含める。SaleItemCost snapshotには触れず、過去販売原価は不変である。
+- Usage: Asia/Tokyoの本日を基準にCarbonで7日・30日の開始日と翌日を作成し、共通の半開区間条件を使用する。SALEとWASTEは別々に集計し、APIでは使用量を正数表示する。
+- API / Policy / Validation / Resource: summary、ingredients、low-stockの3 API、専用Policy・Form Request・Resourceを追加した。status / search / sort / direction / limit（最大100）を検証し、ADMIN / OWNER / BUYER / INPUT / REVIEWERを許可、USERを拒否する。
+- Vue: ナビゲーションへ在庫ダッシュボードを追加し、原材料数・在庫金額・負在庫・在庫ゼロ・安全在庫未満KPI、検索・状態・並び順、原材料別現在庫・安全在庫・状態・原価・評価額・7日/30日使用量を表示する。
+- Raw SQL / performance: Ticket 012追加コードにRaw SQL、DB固有関数、手動JOINはない。Ingredient 1クエリ内の`withSum()`サブクエリで集計し、状態・評価額だけをBCMath / Collectionで処理する。
+- Test: `InventoryDashboardTest` 8 tests / 52 assertionsを追加し、全movement合計、movementなし、負在庫、全状態境界、安全在庫Validation、評価額・snapshot不変、7日/30日SALEとWASTE分離、summary、不足API、検索、権限を確認した。
+- 実行結果: PostgreSQLは`migrate:fresh --seed`、Ticket 012の8 tests / 52 assertions、全180 tests / 844 assertionsが成功した。SQLiteもTicket 012の8 tests / 52 assertions、全180 tests / 844 assertionsが成功した。Pint（205 files）、npm build、`git diff --check`も成功した。

@@ -33,6 +33,11 @@ class Ingredient extends Model
         return $this->hasMany(SaleItemCost::class);
     }
 
+    public function stockMovements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
+
     protected function casts(): array
     {
         return [
