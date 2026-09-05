@@ -264,3 +264,22 @@
 - 代替案: 現在庫をIngredientへキャッシュする、JOINとCASEをRaw SQLで記述する、無効材料を除外する、INPUTから現在評価額を隠す、SALEとWASTEを消費量として合算する。
 - 影響範囲: Ingredient Relation、InventoryDashboard Service / Policy / Request / Controller / Resource / API、Vue在庫ダッシュボード、Feature Test。StockMovement作成、moving_avg_cost、SaleItemCostは変更しない。
 - 今後の確認: 大量材料時のDB側status filtering・cursor pagination、在庫評価額閲覧権限の分離、営業日切替、発注残を含む利用可能在庫、Ticket 013の正式な提案数量式。
+
+## ADR-018: Ticket 013 発注提案・推奨発注量
+
+- 状態: 暫定採用
+- 決定日: 2026-09-06
+- 決定:
+  - 発注提案はread-onlyの計算結果とし、提案取得でPurchase、PurchaseItem、Receipt、StockMovementを作成・更新しない。正式発注は既存Purchase画面をユーザーが操作する。
+  - 現在庫とSALE使用量は`InventoryDashboardService`を再利用し、Eloquentの`withSum()`で集計する。Raw SQL、日付関数、全StockMovementのPHPロードは追加しない。
+  - 発注残は`PurchaseItem.ordered_quantity - received_quantity`を`PurchaseStatus::Ordered` / `PurchaseStatus::Partial`のPurchaseだけで合計する。RECEIVED、CANCELLED、DRAFTは除外し、異常な負数は0へ補正する。
+  - 利用可能在庫は`current_stock + open_purchase_quantity`、平均日次使用量は`usage_30_days / 30`、補充日数はService定数7日、目標在庫は` safety_stock + average_daily_usage × 7`とする。
+  - 推奨発注量は`max(target_stock - available_stock, 0)`を小数第3位で四捨五入する。発注単位・最低発注量の既存データは存在しないため、勝手な列追加や切上げは行わない。
+  - 優先度は現在庫が0以下ならCRITICAL、利用可能在庫が安全在庫未満ならHIGH、目標在庫未満ならMEDIUM、それ以外はNONEとする。発注要否は推奨量が正数かで判定する。
+  - 仕入先と推定単価は未入荷の最新PurchaseItemを参照し、仕入先未設定でも原材料を一覧から除外しない。明細がない場合の単価はmoving_avg_costへフォールバックする。
+  - SALEのみを需要量とし、WASTEは需要へ含めない。Supplier未設定でも数量計算は継続する。
+  - 閲覧権限はADMIN / OWNER / BUYER / REVIEWERとし、Purchase作成権限とは分離する。USERは閲覧不可とする。
+- 判断理由: 既存の在庫・発注・原価正本を変更せず、Ticket 014以降でユーザー選択した提案をPurchase下書きへ変換できる再利用可能な結果構造を作るため。
+- 代替案: 提案からPurchaseを自動作成する、DRAFT Purchaseを暗黙生成する、SALEとWASTEを合算する、現在庫をキャッシュ列へ保存する、発注単位列を先行追加する。
+- 影響範囲: Ingredient purchaseItems Relation、ReorderSuggestionService、API / Policy / Request / Resource、発注提案Vue、Feature Test。Purchase書込み、在庫、moving_avg_cost、SaleItemCostは変更しない。
+- 今後の確認: Supplierの標準仕入先・最低発注量・発注単位、最新単価の正式正本、発注残に含めるDRAFTの扱い、Ticket 014のPurchase下書き変換と選択履歴。

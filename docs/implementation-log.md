@@ -179,3 +179,17 @@
 - Raw SQL / performance: Ticket 012追加コードにRaw SQL、DB固有関数、手動JOINはない。Ingredient 1クエリ内の`withSum()`サブクエリで集計し、状態・評価額だけをBCMath / Collectionで処理する。
 - Test: `InventoryDashboardTest` 8 tests / 52 assertionsを追加し、全movement合計、movementなし、負在庫、全状態境界、安全在庫Validation、評価額・snapshot不変、7日/30日SALEとWASTE分離、summary、不足API、検索、権限を確認した。
 - 実行結果: PostgreSQLは`migrate:fresh --seed`、Ticket 012の8 tests / 52 assertions、全180 tests / 844 assertionsが成功した。SQLiteもTicket 012の8 tests / 52 assertions、全180 tests / 844 assertionsが成功した。Pint（205 files）、npm build、`git diff --check`も成功した。
+
+## 2026-09-06 — Ticket 013: 発注提案・推奨発注量算出
+
+- Migration: 新規migrationなし。既存Ingredient、Purchase、PurchaseItem、Receipt、StockMovement、safety_stockだけで計算可能なため、DB列・意味・制約を追加していない。
+- Relation: Ingredientへ`purchaseItems()` hasManyを追加した。既存`stockMovements()`と組み合わせ、現在庫はInventoryDashboardServiceの`withSum()`を再利用する。
+- Service: `ReorderSuggestionService`を追加し、発注残、利用可能在庫、平均日次使用量、目標在庫、推奨数量、優先度、推定金額、summary、フィルタを集約した。補充日数は`DEFAULT_REPLENISHMENT_DAYS = 7`へ集約した。
+- 発注残: PurchaseStatusのORDERED / PARTIALだけを対象に、PurchaseItemのordered_quantityからreceived_quantityを差し引く。RECEIVED / CANCELLED / DRAFTは除外し、部分入荷と異常な負数を扱う。
+- 計算: `available_stock = current_stock + open_purchase_quantity`、`average_daily_usage = usage_30_days / 30`、`target_stock = safety_stock + average_daily_usage × 7`、`recommended = max(target - available, 0)`をBCMath・数量第3位で計算する。
+- Priority / Supplier: 現在庫0以下をCRITICAL、安全在庫未満をHIGH、目標在庫未満をMEDIUM、それ以外をNONEとした。未入荷PurchaseItemの最新仕入先・単価を表示し、未設定でも提案対象から除外しない。単価がない場合はmoving_avg_costへフォールバックする。
+- API / Policy / Validation / Resource: `GET /api/reorder-suggestions/summary`、`GET /api/reorder-suggestions/ingredients`、専用Policy、Request、Resourceを追加した。needs_order、priority、supplier_id、search、sort、direction、limitを検証する。Purchase作成権限とは分離し、ADMIN / OWNER / BUYER / REVIEWERのみ閲覧可能とした。
+- Vue: 発注提案メニュー、KPI（発注対象数・緊急・高優先・推定総額）、説明注記、原材料別一覧、仕入先未設定表示、優先度色分け、発注要否・優先度・検索フィルタを追加した。Purchase作成ボタンは追加していない。
+- ORM / Performance: Ticket 013追加コードにRaw SQLはない。Ingredient側の在庫・使用量は既存`withSum()`、発注残はPurchaseItemの一括Eloquent取得と`with('purchase.supplier')`で処理し、IngredientごとのN+1を避けた。read-onlyのためtransaction / lockは使用していない。
+- Test: `ReorderSuggestionTest` 8 tests / 44 assertionsを追加。部分入荷、完了・取消除外、在庫・使用量・目標・推奨量、発注残抑制、4段階優先度、Supplier未設定、推定金額、フィルタ、権限、read-onlyを確認した。
+- 実行結果: PostgreSQLは`migrate:fresh --seed`、Ticket 013の8 tests / 44 assertions、全188 tests / 888 assertionsが成功した。SQLiteもTicket 013の8 tests / 44 assertions、全188 tests / 888 assertionsが成功した。Pint（211 files）、npm build、`git diff --check`も成功した。

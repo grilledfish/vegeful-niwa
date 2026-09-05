@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\User;
 use App\Policies\DashboardPolicy;
 use App\Policies\InventoryDashboardPolicy;
+use App\Policies\ReorderSuggestionPolicy;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -25,6 +26,7 @@ class AppServiceProvider extends ServiceProvider
     {
         Gate::define('viewDashboard', [DashboardPolicy::class, 'view']);
         Gate::define('viewInventoryDashboard', [InventoryDashboardPolicy::class, 'view']);
+        Gate::define('viewReorderSuggestions', [ReorderSuggestionPolicy::class, 'view']);
         foreach (['ADMIN', 'OWNER', 'BUYER', 'INPUT', 'REVIEWER', 'USER'] as $role) {
             Gate::define("role.$role", fn (User $user): bool => $user->hasRole($role));
         }
