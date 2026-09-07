@@ -13,4 +13,9 @@ enum StockMovementType: string
     case Stocktake = 'STOCKTAKE';
     case OtherIn = 'OTHER_IN';
     case OtherOut = 'OTHER_OUT';
+    case PurchaseReversal = 'PURCHASE_REVERSAL';
+    case SaleReversal = 'SALE_REVERSAL';
+    case WasteReversal = 'WASTE_REVERSAL';
+    case StocktakeReversal = 'STOCKTAKE_REVERSAL';
+    case AdjustmentReversal = 'ADJUSTMENT_REVERSAL';
 }

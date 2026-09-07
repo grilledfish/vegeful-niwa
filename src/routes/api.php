@@ -42,6 +42,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::apiResource('purchases', PurchaseController::class)->except('destroy');
     Route::post('receipts/{receipt}/confirm', [ReceiptController::class, 'confirm']);
     Route::post('receipts/{receipt}/cancel', [ReceiptController::class, 'cancel']);
+    Route::post('receipts/{receipt}/reverse', [ReceiptController::class, 'reverse']);
     Route::apiResource('receipts', ReceiptController::class)->except('destroy');
     Route::get('inventory', [InventoryController::class, 'index']);
     Route::get('inventory-dashboard/summary', [InventoryDashboardController::class, 'summary']);
@@ -54,11 +55,14 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('ingredients/{ingredient}/stock-movements', [InventoryController::class, 'movements']);
     Route::post('inventory-counts/{inventoryCount}/confirm', [InventoryCountController::class, 'confirm']);
     Route::post('inventory-counts/{inventoryCount}/cancel', [InventoryCountController::class, 'cancel']);
+    Route::post('inventory-counts/{inventoryCount}/reverse', [InventoryCountController::class, 'reverse']);
     Route::apiResource('inventory-counts', InventoryCountController::class, ['parameters' => ['inventory-counts' => 'inventoryCount']])->except('destroy');
     Route::post('wastes/{waste}/confirm', [WasteController::class, 'confirm']);
     Route::post('wastes/{waste}/cancel', [WasteController::class, 'cancel']);
+    Route::post('wastes/{waste}/reverse', [WasteController::class, 'reverse']);
     Route::apiResource('wastes', WasteController::class)->except('destroy');
     Route::apiResource('inventory-adjustments', InventoryAdjustmentController::class, ['parameters' => ['inventory-adjustments' => 'inventoryAdjustment']])->only(['index', 'store', 'show']);
+    Route::post('inventory-adjustments/{inventoryAdjustment}/reverse', [InventoryAdjustmentController::class, 'reverse']);
     Route::get('recipe-ingredients', [RecipeIngredientController::class, 'index']);
     Route::post('recipes/{recipe}/duplicate', [RecipeController::class, 'duplicate']);
     Route::get('recipes/{recipe}/versions', [RecipeVersionController::class, 'index']);
@@ -71,6 +75,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::delete('recipe-version-items/{item}', [RecipeVersionItemController::class, 'destroy']);
     Route::apiResource('recipes', RecipeController::class);
     Route::post('sales/{sale}/confirm', [SaleController::class, 'confirm']);
+    Route::post('sales/{sale}/reverse', [SaleController::class, 'reverse']);
     Route::post('sales/{sale}/items', [SaleItemController::class, 'store']);
     Route::match(['put', 'patch'], 'sale-items/{saleItem}', [SaleItemController::class, 'update']);
     Route::delete('sale-items/{saleItem}', [SaleItemController::class, 'destroy']);

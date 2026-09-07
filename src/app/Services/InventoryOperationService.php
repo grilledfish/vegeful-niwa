@@ -143,6 +143,24 @@ class InventoryOperationService
         });
     }
 
+    public function reverseWaste(Waste $waste, User $user, string $reason): Waste
+    {
+        return DB::transaction(function () use ($waste, $user, $reason): Waste {
+            $locked = Waste::query()->lockForUpdate()->findOrFail($waste->id);
+            if ($locked->status !== InventoryDocumentStatus::Confirmed) {
+                throw new InventoryOperationException('確定済み廃棄のみ取消できます。');
+            }
+            $ingredient = Ingredient::query()->whereKey($locked->ingredient_id)->lockForUpdate()->firstOrFail();
+            $movement = StockMovement::query()->where('movement_type', StockMovementType::Waste)->where('reference_type', 'WASTE')->where('reference_id', $locked->id)->lockForUpdate()->firstOrFail();
+            $reverse = $this->reversalMovement($movement, StockMovementType::WasteReversal, 'WASTE_REVERSAL', $locked->id, $reason, $user);
+            $before = $this->wasteAuditValues($locked);
+            $locked->update(['status' => InventoryDocumentStatus::Cancelled, 'cancelled_by' => $user->id, 'cancelled_at' => now(), 'cancellation_reason' => $reason]);
+            app(AuditLogService::class)->record(AuditAction::Reverse, 'WASTE', $locked->id, $before, $this->wasteAuditValues($locked), ['reason' => $reason, 'reversal_stock_movement_id' => $reverse->id], $user);
+
+            return $locked->load($this->wasteRelations());
+        });
+    }
+
     public function createAdjustment(array $data, User $user): InventoryAdjustment
     {
         return DB::transaction(function () use ($data, $user): InventoryAdjustment {
@@ -152,6 +170,56 @@ class InventoryOperationService
             app(AuditLogService::class)->record(AuditAction::Adjust, 'INVENTORY_ADJUSTMENT', $adjustment->id, [], ['ingredient_id' => $adjustment->ingredient_id, 'quantity' => (string) $adjustment->quantity, 'reason' => $adjustment->reason, 'business_date' => $adjustment->business_date?->format('Y-m-d')], [], $user);
 
             return $adjustment->load(['ingredient', 'createdBy', 'confirmedBy']);
+        });
+    }
+
+    public function reverseAdjustment(InventoryAdjustment $adjustment, User $user, string $reason): InventoryAdjustment
+    {
+        return DB::transaction(function () use ($adjustment, $user, $reason): InventoryAdjustment {
+            $locked = InventoryAdjustment::query()->lockForUpdate()->findOrFail($adjustment->id);
+            if ($locked->status !== InventoryDocumentStatus::Confirmed) {
+                throw new InventoryOperationException('確定済み在庫調整のみ取消できます。');
+            }
+            $ingredient = Ingredient::query()->whereKey($locked->ingredient_id)->lockForUpdate()->firstOrFail();
+            $movement = StockMovement::query()->where('movement_type', StockMovementType::Adjustment)->where('reference_type', 'INVENTORY_ADJUSTMENT')->where('reference_id', $locked->id)->lockForUpdate()->firstOrFail();
+            if (bccomp(bcadd($this->stockQuantity($ingredient->id), bcsub('0.000', $movement->quantity, 3), 3), '0.000', 3) < 0) {
+                throw new InventoryOperationException('取消すると在庫が不足するため処理できません。');
+            }
+            $reverse = $this->reversalMovement($movement, StockMovementType::AdjustmentReversal, 'ADJUSTMENT_REVERSAL', $locked->id, $reason, $user);
+            $before = ['status' => $locked->status->value, 'quantity' => (string) $locked->quantity];
+            $locked->update(['status' => InventoryDocumentStatus::Cancelled, 'cancelled_by' => $user->id, 'cancelled_at' => now(), 'cancellation_reason' => $reason]);
+            app(AuditLogService::class)->record(AuditAction::Reverse, 'INVENTORY_ADJUSTMENT', $locked->id, $before, ['status' => InventoryDocumentStatus::Cancelled->value], ['reason' => $reason, 'reversal_stock_movement_id' => $reverse->id], $user);
+
+            return $locked->load(['ingredient', 'createdBy', 'confirmedBy', 'cancelledBy']);
+        });
+    }
+
+    public function reverseCount(InventoryCount $count, User $user, string $reason): InventoryCount
+    {
+        return DB::transaction(function () use ($count, $user, $reason): InventoryCount {
+            $locked = InventoryCount::query()->lockForUpdate()->findOrFail($count->id);
+            if ($locked->status !== InventoryDocumentStatus::Confirmed) {
+                throw new InventoryOperationException('確定済み棚卸のみ取消できます。');
+            }
+            $items = $locked->items()->lockForUpdate()->get();
+            $movements = StockMovement::query()->where('movement_type', StockMovementType::Stocktake)->where('reference_type', 'INVENTORY_COUNT_ITEM')->whereIn('reference_id', $items->pluck('id'))->lockForUpdate()->get();
+            $movementIds = $movements->pluck('id');
+            Ingredient::query()->whereIn('id', $movements->pluck('ingredient_id')->unique())->orderBy('id')->lockForUpdate()->get();
+            $reverseIds = [];
+            foreach ($movements as $movement) {
+                if (StockMovement::query()->where('ingredient_id', $movement->ingredient_id)->where('occurred_at', '>', $movement->occurred_at)->whereNotIn('id', $movementIds)->exists()) {
+                    throw new InventoryOperationException('後続の在庫移動が存在するため棚卸を取消できません。');
+                }
+                if (bccomp(bcadd($this->stockQuantity($movement->ingredient_id), bcsub('0.000', $movement->quantity, 3), 3), '0.000', 3) < 0) {
+                    throw new InventoryOperationException('取消すると在庫が不足するため処理できません。');
+                }
+                $reverseIds[] = $this->reversalMovement($movement, StockMovementType::StocktakeReversal, 'STOCKTAKE_REVERSAL', $locked->id, $reason, $user)->id;
+            }
+            $before = $this->countAuditValues($locked);
+            $locked->update(['status' => InventoryDocumentStatus::Cancelled, 'cancelled_by' => $user->id, 'cancelled_at' => now(), 'cancellation_reason' => $reason]);
+            app(AuditLogService::class)->record(AuditAction::Reverse, 'INVENTORY_COUNT', $locked->id, $before, $this->countAuditValues($locked), ['reason' => $reason, 'reversal_stock_movement_ids' => $reverseIds], $user);
+
+            return $locked->load($this->countRelations());
         });
     }
 
@@ -171,6 +239,11 @@ class InventoryOperationService
     private function movement(Ingredient $ingredient, StockMovementType $type, string $quantity, string $referenceType, int $referenceId, $occurredAt, $businessDate, string $reason, User $user): void
     {
         StockMovement::query()->create(['ingredient_id' => $ingredient->id, 'movement_type' => $type, 'quantity' => $quantity, 'unit_cost' => $ingredient->moving_avg_cost, 'reference_type' => $referenceType, 'reference_id' => $referenceId, 'occurred_at' => $occurredAt, 'business_date' => $businessDate, 'reason' => $reason, 'created_by' => $user->id, 'created_at' => now()]);
+    }
+
+    private function reversalMovement(StockMovement $movement, StockMovementType $type, string $referenceType, int $referenceId, string $reason, User $user): StockMovement
+    {
+        return StockMovement::query()->create(['ingredient_id' => $movement->ingredient_id, 'movement_type' => $type, 'quantity' => bcsub('0.000', $movement->quantity, 3), 'unit_cost' => $movement->unit_cost, 'reference_type' => $referenceType, 'reference_id' => $referenceId, 'reversal_of_stock_movement_id' => $movement->id, 'occurred_at' => now(), 'business_date' => $movement->business_date, 'reason' => $reason, 'created_by' => $user->id, 'created_at' => now()]);
     }
 
     private function stockQuantity(int $ingredientId): string

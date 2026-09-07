@@ -6,6 +6,7 @@ use App\Enums\IdempotencyOperation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelWasteRequest;
 use App\Http\Requests\ConfirmWasteRequest;
+use App\Http\Requests\ReverseTransactionRequest;
 use App\Http\Requests\StoreWasteRequest;
 use App\Http\Requests\UpdateWasteRequest;
 use App\Http\Resources\WasteResource;
@@ -59,5 +60,12 @@ class WasteController extends Controller
         Gate::authorize('cancel', $waste);
 
         return $this->idempotent($request, IdempotencyOperation::WasteCancel, 'WASTE', $waste->id, fn () => new WasteResource($this->service->cancelWaste($waste, $request->user())));
+    }
+
+    public function reverse(ReverseTransactionRequest $request, Waste $waste): Response
+    {
+        Gate::authorize('reverse', $waste);
+
+        return $this->idempotent($request, IdempotencyOperation::WasteReverse, 'WASTE', $waste->id, fn () => new WasteResource($this->service->reverseWaste($waste, $request->user(), $request->validated('reason'))));
     }
 }

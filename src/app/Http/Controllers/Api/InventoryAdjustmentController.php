@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\IdempotencyOperation;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ReverseTransactionRequest;
 use App\Http\Requests\StoreInventoryAdjustmentRequest;
 use App\Http\Resources\InventoryAdjustmentResource;
 use App\Models\InventoryAdjustment;
@@ -34,6 +35,13 @@ class InventoryAdjustmentController extends Controller
     {
         Gate::authorize('view', $inventoryAdjustment);
 
-        return new InventoryAdjustmentResource($inventoryAdjustment->load(['ingredient', 'createdBy', 'confirmedBy']));
+        return new InventoryAdjustmentResource($inventoryAdjustment->load(['ingredient', 'createdBy', 'confirmedBy', 'cancelledBy']));
+    }
+
+    public function reverse(ReverseTransactionRequest $request, InventoryAdjustment $inventoryAdjustment): Response
+    {
+        Gate::authorize('reverse', $inventoryAdjustment);
+
+        return $this->idempotent($request, IdempotencyOperation::InventoryAdjustmentReverse, 'INVENTORY_ADJUSTMENT', $inventoryAdjustment->id, fn () => new InventoryAdjustmentResource($this->service->reverseAdjustment($inventoryAdjustment, $request->user(), $request->validated('reason'))));
     }
 }

@@ -14,4 +14,9 @@ enum IdempotencyOperation: string
     case WasteCancel = 'WASTE_CANCEL';
     case InventoryAdjust = 'INVENTORY_ADJUST';
     case SaleConfirm = 'SALE_CONFIRM';
+    case ReceiptReverse = 'RECEIPT_REVERSE';
+    case SaleReverse = 'SALE_REVERSE';
+    case WasteReverse = 'WASTE_REVERSE';
+    case InventoryCountReverse = 'INVENTORY_COUNT_REVERSE';
+    case InventoryAdjustmentReverse = 'INVENTORY_ADJUSTMENT_REVERSE';
 }

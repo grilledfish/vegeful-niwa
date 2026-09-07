@@ -21,4 +21,9 @@ class InventoryAdjustmentPolicy
     {
         return $user->hasAnyRole(['ADMIN', 'OWNER']);
     }
+
+    public function reverse(User $user, InventoryAdjustment $adjustment): bool
+    {
+        return $user->hasRole('ADMIN');
+    }
 }

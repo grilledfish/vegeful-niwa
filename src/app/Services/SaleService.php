@@ -4,11 +4,14 @@ namespace App\Services;
 
 use App\Enums\AuditAction;
 use App\Enums\SaleStatus;
+use App\Enums\StockMovementType;
 use App\Exceptions\SaleStateException;
+use App\Models\Ingredient;
 use App\Models\Product;
 use App\Models\RecipeVersion;
 use App\Models\Sale;
 use App\Models\SaleItem;
+use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -110,6 +113,29 @@ class SaleService
         });
     }
 
+    public function reverseSale(Sale $sale, User $user, string $reason): Sale
+    {
+        return DB::transaction(function () use ($sale, $user, $reason): Sale {
+            $locked = Sale::query()->lockForUpdate()->findOrFail($sale->id);
+            if ($locked->status !== SaleStatus::Confirmed) {
+                throw new SaleStateException('確定済み販売のみ取消できます。');
+            }
+            $items = $locked->items()->lockForUpdate()->get();
+            $movements = StockMovement::query()->where('movement_type', StockMovementType::Sale)->where('reference_type', 'SALE_ITEM')->whereIn('reference_id', $items->pluck('id'))->lockForUpdate()->get();
+            Ingredient::query()->whereIn('id', $movements->pluck('ingredient_id')->unique())->orderBy('id')->lockForUpdate()->get();
+            $reverseIds = [];
+            foreach ($movements as $movement) {
+                $reverse = StockMovement::query()->create(['ingredient_id' => $movement->ingredient_id, 'movement_type' => StockMovementType::SaleReversal, 'quantity' => bcsub('0.000', $movement->quantity, 3), 'unit_cost' => $movement->unit_cost, 'reference_type' => 'SALE_REVERSAL', 'reference_id' => $locked->id, 'reversal_of_stock_movement_id' => $movement->id, 'occurred_at' => now(), 'business_date' => $locked->sold_at?->toDateString() ?? now()->toDateString(), 'reason' => $reason, 'created_by' => $user->id, 'created_at' => now()]);
+                $reverseIds[] = $reverse->id;
+            }
+            $before = ['status' => $locked->status->value];
+            $locked->update(['status' => SaleStatus::Cancelled, 'cancelled_by' => $user->id, 'cancelled_at' => now(), 'cancellation_reason' => $reason]);
+            app(AuditLogService::class)->record(AuditAction::Reverse, 'SALE', $locked->id, $before, ['status' => SaleStatus::Cancelled->value], ['reason' => $reason, 'reversal_stock_movement_ids' => $reverseIds], $user);
+
+            return $this->load($locked->refresh());
+        });
+    }
+
     public function deleteDraftSale(Sale $sale): void
     {
         DB::transaction(function () use ($sale): void {
@@ -159,7 +185,7 @@ class SaleService
 
     private function relations(): array
     {
-        return ['items.sale', 'items.product', 'items.recipeVersion.recipe', 'items.costs.ingredient', 'createdBy', 'confirmedBy'];
+        return ['items.sale', 'items.product', 'items.recipeVersion.recipe', 'items.costs.ingredient', 'createdBy', 'confirmedBy', 'cancelledBy'];
     }
 
     private function itemRelations(): array

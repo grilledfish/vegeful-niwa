@@ -14,4 +14,5 @@ enum AuditAction: string
     case Delete = 'DELETE';
     case Login = 'LOGIN';
     case Logout = 'LOGOUT';
+    case Reverse = 'REVERSE';
 }

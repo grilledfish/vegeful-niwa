@@ -36,4 +36,9 @@ class InventoryCountPolicy
     {
         return $user->hasAnyRole(['ADMIN', 'OWNER', 'BUYER']);
     }
+
+    public function reverse(User $user, InventoryCount $count): bool
+    {
+        return $user->hasAnyRole(['ADMIN', 'OWNER']);
+    }
 }

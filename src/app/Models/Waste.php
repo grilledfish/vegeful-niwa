@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['waste_no', 'ingredient_id', 'quantity', 'unit', 'unit_cost', 'cost', 'reason_code', 'reason_text', 'business_date', 'wasted_at', 'remarks', 'status', 'created_by', 'confirmed_by', 'confirmed_at', 'cancelled_by', 'cancelled_at'])]
+#[Fillable(['waste_no', 'ingredient_id', 'quantity', 'unit', 'unit_cost', 'cost', 'reason_code', 'reason_text', 'business_date', 'wasted_at', 'remarks', 'status', 'created_by', 'confirmed_by', 'confirmed_at', 'cancelled_by', 'cancelled_at', 'cancellation_reason'])]
 class Waste extends Model
 {
     use HasFactory;

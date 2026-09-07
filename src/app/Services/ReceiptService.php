@@ -12,6 +12,7 @@ use App\Models\Ingredient;
 use App\Models\Purchase;
 use App\Models\PurchaseItem;
 use App\Models\Receipt;
+use App\Models\ReceiptItem;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Arr;
@@ -101,7 +102,7 @@ class ReceiptService
             $lockedReceipt->update(['status' => ReceiptStatus::Confirmed, 'confirmed_by' => $user->id, 'confirmed_at' => now()]);
             foreach ($receiptItems as $item) {
                 if (bccomp($item->quantity, '0.000', 3) === 1) {
-                    StockMovement::query()->create(['ingredient_id' => $item->ingredient_id, 'movement_type' => StockMovementType::Purchase, 'quantity' => $item->quantity, 'unit_cost' => $item->unit_cost, 'reference_type' => 'RECEIPT_ITEM', 'reference_id' => $item->id, 'occurred_at' => $lockedReceipt->received_at, 'business_date' => $lockedReceipt->business_date, 'reason' => null, 'created_by' => $user->id, 'created_at' => now()]);
+                    StockMovement::query()->create(['ingredient_id' => $item->ingredient_id, 'movement_type' => StockMovementType::Purchase, 'quantity' => $item->quantity, 'unit_cost' => $item->unit_cost, 'previous_unit_cost' => $ingredients->get($item->ingredient_id)->moving_avg_cost, 'resulting_unit_cost' => $costUpdates[$item->ingredient_id] ?? $ingredients->get($item->ingredient_id)->moving_avg_cost, 'reference_type' => 'RECEIPT_ITEM', 'reference_id' => $item->id, 'occurred_at' => $lockedReceipt->received_at, 'business_date' => $lockedReceipt->business_date, 'reason' => null, 'created_by' => $user->id, 'created_at' => now()]);
                 }
                 $purchaseItem = $purchaseItems->get($item->purchase_item_id);
                 if (bccomp($item->quantity, '0.000', 3) === 1) {
@@ -132,6 +133,74 @@ class ReceiptService
             }
             $locked->update(['status' => ReceiptStatus::Cancelled, 'cancelled_by' => $user->id, 'cancelled_at' => now(), 'cancellation_reason' => $reason]);
             app(AuditLogService::class)->record(AuditAction::Cancel, 'RECEIPT', $locked->id, $before, $this->auditValues($locked), ['reason' => $reason], $user);
+
+            return $locked->load($this->relations());
+        });
+    }
+
+    public function reverse(Receipt $receipt, User $user, string $reason): Receipt
+    {
+        return DB::transaction(function () use ($receipt, $user, $reason): Receipt {
+            $locked = Receipt::query()->lockForUpdate()->findOrFail($receipt->id);
+            if ($locked->status !== ReceiptStatus::Confirmed) {
+                throw new ReceiptStateException('確定済み入荷のみ取消できます。');
+            }
+            $purchase = Purchase::query()->lockForUpdate()->findOrFail($locked->purchase_id);
+            $items = $locked->items()->orderBy('id')->lockForUpdate()->get();
+            $purchaseItems = PurchaseItem::query()->where('purchase_id', $purchase->id)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $movements = StockMovement::query()->where('movement_type', StockMovementType::Purchase)->where('reference_type', 'RECEIPT_ITEM')->whereIn('reference_id', $items->pluck('id'))->orderBy('id')->lockForUpdate()->get()->keyBy('reference_id');
+            $ingredientIds = $items->pluck('ingredient_id')->unique()->sort()->values();
+            $ingredients = Ingredient::query()->whereIn('id', $ingredientIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            foreach ($items as $item) {
+                if (bccomp($item->quantity, '0.000', 3) === 1 && ! $movements->has($item->id)) {
+                    throw new ReceiptStateException('入荷元の在庫移動を確認できないため取消できません。');
+                }
+            }
+            $originalIds = $movements->keys()->map(fn ($id) => (int) $id)->all();
+            foreach ($ingredientIds as $ingredientId) {
+                $original = $movements->filter(fn ($movement) => (int) $movement->ingredient_id === (int) $ingredientId);
+                $latest = $original->sortBy(fn ($movement) => ($movement->occurred_at?->timestamp ?? 0).'-'.$movement->id)->last();
+                if ($latest && StockMovement::query()->where('ingredient_id', $ingredientId)->whereNotIn('id', $originalIds)->where(function ($query) use ($latest): void {
+                    $query->where('occurred_at', '>', $latest->occurred_at)->orWhere(function ($query) use ($latest): void {
+                        $query->where('occurred_at', $latest->occurred_at)->where('id', '>', $latest->id);
+                    });
+                })->exists()) {
+                    throw new ReceiptStateException('後続の在庫移動が存在するため入荷を取消できません。');
+                }
+                $stock = $this->stockQuantity((int) $ingredientId);
+                $quantity = $original->reduce(fn (string $sum, $movement): string => bcadd($sum, $movement->quantity, 3), '0.000');
+                if (bccomp($stock, $quantity, 3) < 0) {
+                    throw new ReceiptStateException('取消すると在庫が不足するため処理できません。');
+                }
+                foreach ($original as $movement) {
+                    if ($movement->previous_unit_cost === null) {
+                        throw new ReceiptStateException('入荷前原価を復元できないため取消できません。');
+                    }
+                }
+            }
+            $reversalIds = [];
+            foreach ($movements as $movement) {
+                $reversal = StockMovement::query()->create(['ingredient_id' => $movement->ingredient_id, 'movement_type' => StockMovementType::PurchaseReversal, 'quantity' => bcsub('0.000', $movement->quantity, 3), 'unit_cost' => $movement->unit_cost, 'reference_type' => 'RECEIPT_REVERSAL', 'reference_id' => $locked->id, 'reversal_of_stock_movement_id' => $movement->id, 'occurred_at' => now(), 'business_date' => $locked->business_date, 'reason' => $reason, 'created_by' => $user->id, 'created_at' => now()]);
+                $reversalIds[] = $reversal->id;
+                $item = $items->firstWhere('id', $movement->reference_id);
+                $purchaseItem = $purchaseItems->get($item->purchase_item_id);
+                $purchaseItem->update(['received_quantity' => bcsub($purchaseItem->received_quantity, $item->quantity, 3)]);
+            }
+            foreach ($ingredientIds as $ingredientId) {
+                $previous = $movements->filter(fn ($movement) => (int) $movement->ingredient_id === (int) $ingredientId)->sortBy('id')->first();
+                if ($previous) {
+                    $ingredients->get($ingredientId)->update(['moving_avg_cost' => $previous->previous_unit_cost]);
+                }
+            }
+            $before = $this->auditValues($locked);
+            $locked->update(['status' => ReceiptStatus::Cancelled, 'cancelled_by' => $user->id, 'cancelled_at' => now(), 'cancellation_reason' => $reason]);
+            $purchaseItems->each->refresh();
+            $confirmedLosses = ReceiptItem::query()->whereIn('purchase_item_id', $purchaseItems->keys())->whereHas('receipt', fn ($query) => $query->where('status', ReceiptStatus::Confirmed))->get()->groupBy('purchase_item_id');
+            $accounted = fn (PurchaseItem $item): string => bcadd($item->received_quantity, $this->lossQuantity($confirmedLosses->get($item->id, collect())), 3);
+            $all = $purchaseItems->every(fn (PurchaseItem $item): bool => bccomp($accounted($item), $item->ordered_quantity, 3) >= 0);
+            $any = $purchaseItems->contains(fn (PurchaseItem $item): bool => bccomp($accounted($item), '0.000', 3) > 0);
+            $purchase->update(['status' => $all ? PurchaseStatus::Received : ($any ? PurchaseStatus::Partial : PurchaseStatus::Ordered)]);
+            app(AuditLogService::class)->record(AuditAction::Reverse, 'RECEIPT', $locked->id, $before, $this->auditValues($locked), ['reason' => $reason, 'original_stock_movement_ids' => $originalIds, 'reversal_stock_movement_ids' => $reversalIds], $user);
 
             return $locked->load($this->relations());
         });

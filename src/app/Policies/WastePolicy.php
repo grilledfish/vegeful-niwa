@@ -36,4 +36,9 @@ class WastePolicy
     {
         return $user->hasAnyRole(['ADMIN', 'OWNER']);
     }
+
+    public function reverse(User $user, Waste $waste): bool
+    {
+        return $user->hasAnyRole(['ADMIN', 'OWNER']);
+    }
 }

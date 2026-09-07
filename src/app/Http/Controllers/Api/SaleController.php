@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Enums\IdempotencyOperation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ListSaleRequest;
+use App\Http\Requests\ReverseTransactionRequest;
 use App\Http\Requests\StoreSaleRequest;
 use App\Http\Requests\UpdateSaleRequest;
 use App\Http\Resources\SaleResource;
@@ -61,5 +62,12 @@ class SaleController extends Controller
         Gate::authorize('confirm', $sale);
 
         return $this->idempotent($request, IdempotencyOperation::SaleConfirm, 'SALE', $sale->id, fn () => new SaleResource($this->service->confirmSale($sale, $request->user())));
+    }
+
+    public function reverse(ReverseTransactionRequest $request, Sale $sale): Response
+    {
+        Gate::authorize('reverse', $sale);
+
+        return $this->idempotent($request, IdempotencyOperation::SaleReverse, 'SALE', $sale->id, fn () => new SaleResource($this->service->reverseSale($sale, $request->user(), $request->validated('reason'))));
     }
 }

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelReceiptRequest;
 use App\Http\Requests\ConfirmReceiptRequest;
 use App\Http\Requests\ListReceiptRequest;
+use App\Http\Requests\ReverseTransactionRequest;
 use App\Http\Requests\StoreReceiptRequest;
 use App\Http\Requests\UpdateReceiptRequest;
 use App\Http\Resources\ReceiptResource;
@@ -61,5 +62,12 @@ class ReceiptController extends Controller
         Gate::authorize('cancel', $receipt);
 
         return $this->idempotent($request, IdempotencyOperation::ReceiptCancel, 'RECEIPT', $receipt->id, fn () => new ReceiptResource($this->service->cancel($receipt, $request->user(), $request->validated('reason'))));
+    }
+
+    public function reverse(ReverseTransactionRequest $request, Receipt $receipt): Response
+    {
+        Gate::authorize('reverse', $receipt);
+
+        return $this->idempotent($request, IdempotencyOperation::ReceiptReverse, 'RECEIPT', $receipt->id, fn () => new ReceiptResource($this->service->reverse($receipt, $request->user(), $request->validated('reason'))));
     }
 }

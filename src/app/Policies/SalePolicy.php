@@ -36,4 +36,9 @@ class SalePolicy
     {
         return $user->hasAnyRole(['ADMIN', 'OWNER']);
     }
+
+    public function reverse(User $user, Sale $sale): bool
+    {
+        return $user->hasAnyRole(['ADMIN', 'OWNER']);
+    }
 }

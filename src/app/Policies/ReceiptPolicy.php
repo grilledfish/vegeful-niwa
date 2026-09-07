@@ -36,4 +36,9 @@ class ReceiptPolicy
     {
         return $user->hasAnyRole(['ADMIN', 'BUYER']);
     }
+
+    public function reverse(User $user, Receipt $receipt): bool
+    {
+        return $user->hasAnyRole(['ADMIN', 'OWNER', 'BUYER']);
+    }
 }

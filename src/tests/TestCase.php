@@ -19,7 +19,7 @@ abstract class TestCase extends BaseTestCase
 
     private function isIdempotentEndpoint(string $uri): bool
     {
-        return preg_match('#^/api/(purchases|receipts|inventory-counts|wastes|sales)/\d+/(confirm|cancel|order)(?:\?.*)?$#', $uri) === 1
+        return preg_match('#^/api/(purchases|receipts|inventory-counts|wastes|sales|inventory-adjustments)/\d+/(confirm|cancel|order|reverse)(?:\?.*)?$#', $uri) === 1
             || preg_match('#^/api/inventory-adjustments(?:\?.*)?$#', $uri) === 1;
     }
 }

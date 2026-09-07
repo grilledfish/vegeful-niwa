@@ -267,3 +267,12 @@
 - ORM / DB: IdempotencyKey EloquentとSchema Builderを使用し、PostgreSQL / SQLite共通migrationとした。Ticket 019追加コードにRaw SQLはない。
 - Test: `IdempotencyTest` 7 tests / 33 assertionsを追加し、必須キー、同一payload再生、payload不一致、Receiptの在庫・原価・ロス重複防止、在庫調整、ユーザー分離、失敗後再試行を確認した。
 - 検証結果: PostgreSQL / SQLiteとも専用7 tests / 33 assertions、全236 tests / 1140 assertionsが成功。PostgreSQL`migrate:fresh --seed`、Pint、npm build、git diff --checkも成功した。並行負荷試験、期限切れcleanup、Webhook等の外部冪等性は後続Ticketへ引き継ぐ。
+## Ticket 020: 確定済み取引の取消・訂正
+
+- `stock_movements`へ逆movement種別、元movement参照、Receipt確定前後の原価スナップショットを追加する新規migrationを実装した。SaleとInventoryAdjustmentにも取消状態・理由を追加した。
+- Receipt、Sale、Waste、InventoryCount、InventoryAdjustmentに確定取消APIとService処理を追加した。元データ・元movementは保持し、数量をBCMath文字列で反転した逆movementを作成する。
+- Receipt取消はpurchase / purchase_items / ingredients / movementsを既存順序でロックし、後続movement・負在庫・原価復元情報不足を拒否する。検品ロスは在庫・WASTE movementへ反映しない。
+- Ticket 019のIdempotencyServiceとAuditLogServiceを再利用し、取消理由、元・逆movement IDを監査へ記録する。専用Vue画面のReceipt/Saleに確定取消導線を追加した。
+- 追加テストはReceiptの単純取消、検品ロス取消、冪等再送、後続movement拒否、理由・権限検証を含む。既存確定処理の回帰テストも実行した。
+- migrationのSQLite既存CHECK制約は新規migration内でテーブル再構築し、PostgreSQL/SQLiteのmovement種別を同期した。業務ロジックではRaw SQLを使用していない。
+- 未決事項: 後続取引を含む遡及的な移動平均原価再計算、部分取消、取消の取消は後続Ticketへ引き継ぐ。

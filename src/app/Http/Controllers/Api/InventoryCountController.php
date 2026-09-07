@@ -6,6 +6,7 @@ use App\Enums\IdempotencyOperation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelInventoryCountRequest;
 use App\Http\Requests\ConfirmInventoryCountRequest;
+use App\Http\Requests\ReverseTransactionRequest;
 use App\Http\Requests\StoreInventoryCountRequest;
 use App\Http\Requests\UpdateInventoryCountRequest;
 use App\Http\Resources\InventoryCountResource;
@@ -63,5 +64,12 @@ class InventoryCountController extends Controller
         Gate::authorize('cancel', $inventoryCount);
 
         return $this->idempotent($request, IdempotencyOperation::InventoryCountCancel, 'INVENTORY_COUNT', $inventoryCount->id, fn () => new InventoryCountResource($this->service->cancelCount($inventoryCount, $request->user(), $request->validated('reason'))));
+    }
+
+    public function reverse(ReverseTransactionRequest $request, InventoryCount $inventoryCount): Response
+    {
+        Gate::authorize('reverse', $inventoryCount);
+
+        return $this->idempotent($request, IdempotencyOperation::InventoryCountReverse, 'INVENTORY_COUNT', $inventoryCount->id, fn () => new InventoryCountResource($this->service->reverseCount($inventoryCount, $request->user(), $request->validated('reason'))));
     }
 }

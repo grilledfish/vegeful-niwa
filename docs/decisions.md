@@ -351,3 +351,11 @@
 - response_bodyは確定系ResourceのJSONだけを保存し、TTLは24時間とする。期限切れキーの再利用は追跡性を優先して禁止し、cleanupは後続Ticketとする。
 - Idempotency-Key自体は業務監査値へ自動追加せず、idempotency_keysの操作記録とTicket 018の監査ログを分離する。同一再送では業務処理・StockMovement・AuditLogを再実行しない。
 - Authorization、Cookie、session、CSRF、password等をrequest_hashや保存データへ含めない。対象APIの既存状態チェック、transaction、lockForUpdate、一意制約は維持する。
+## ADR-026 Ticket 020: 確定済み取引の逆仕訳取消
+
+- 確定済みReceipt、Sale、Waste、InventoryCount、InventoryAdjustmentは物理削除せずCANCELLEDへ遷移する。
+- 元のStockMovementは変更せず、元movementを`reversal_of_stock_movement_id`で参照する逆movementを1件だけ作成する。部分取消と取消の取消は扱わない。
+- 取消理由を必須とし、取消APIはTicket 019のIdempotency-Keyを必須とする。業務更新、逆movement、監査ログ、冪等性結果は同一transaction境界で処理する。
+- Receiptは後続movementがある場合、または取消で負在庫になる場合は拒否する。Receipt確定時に保存した`previous_unit_cost`を使い、後続movementがない単純ケースだけ移動平均原価を復元する。
+- 検品ロスには逆movementを作成しない。Purchaseの受入実績・発注残はCANCELLED Receiptを除外して再評価する。
+- 訂正は確定データの直接編集ではなく、取消後に正しい取引を新規登録する。

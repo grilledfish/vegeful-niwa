@@ -2,12 +2,13 @@
 
 namespace App\Models;
 
+use App\Enums\InventoryDocumentStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['adjustment_no', 'ingredient_id', 'quantity', 'business_date', 'occurred_at', 'reason', 'remarks', 'created_by', 'confirmed_by', 'confirmed_at'])]
+#[Fillable(['adjustment_no', 'ingredient_id', 'quantity', 'business_date', 'occurred_at', 'reason', 'remarks', 'status', 'created_by', 'confirmed_by', 'confirmed_at', 'cancelled_by', 'cancelled_at', 'cancellation_reason'])]
 class InventoryAdjustment extends Model
 {
     use HasFactory;
@@ -27,8 +28,13 @@ class InventoryAdjustment extends Model
         return $this->belongsTo(User::class, 'confirmed_by');
     }
 
+    public function cancelledBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'cancelled_by');
+    }
+
     protected function casts(): array
     {
-        return ['quantity' => 'decimal:3', 'business_date' => 'date', 'occurred_at' => 'datetime', 'confirmed_at' => 'datetime'];
+        return ['quantity' => 'decimal:3', 'business_date' => 'date', 'occurred_at' => 'datetime', 'status' => InventoryDocumentStatus::class, 'confirmed_at' => 'datetime', 'cancelled_at' => 'datetime'];
     }
 }
