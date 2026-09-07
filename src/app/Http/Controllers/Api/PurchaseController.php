@@ -37,7 +37,7 @@ class PurchaseController extends Controller
     {
         Gate::authorize('view', $purchase);
 
-        return new PurchaseResource($purchase->load(['supplier', 'items.ingredient', 'createdBy', 'confirmedBy', 'cancelledBy']));
+        return new PurchaseResource($purchase->load(['supplier', 'items' => fn ($query) => $query->with('ingredient')->withConfirmedInspectionLoss(), 'createdBy', 'confirmedBy', 'cancelledBy']));
     }
 
     public function update(UpdatePurchaseRequest $request, Purchase $purchase): PurchaseResource

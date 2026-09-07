@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\PurchaseStatus;
+use App\Enums\ReceiptStatus;
 use App\Enums\StockMovementType;
 use App\Models\PurchaseItem;
 use App\Models\StockMovement;
@@ -131,7 +132,7 @@ class ReorderSuggestionService
 
     public function calculateOpenPurchaseQuantity(Collection $items): string
     {
-        $quantity = $items->reduce(fn (string $total, PurchaseItem $item): string => bcadd($total, bcsub($item->ordered_quantity, $item->received_quantity, 3), 3), '0.000');
+        $quantity = $items->reduce(fn (string $total, PurchaseItem $item): string => bcadd($total, bcsub(bcsub($item->ordered_quantity, $item->received_quantity, 3), (string) ($item->confirmed_inspection_loss_quantity ?? '0.000'), 3), 3), '0.000');
 
         return bccomp($quantity, '0.000', 3) < 0 ? '0.000' : $quantity;
     }
@@ -192,6 +193,7 @@ class ReorderSuggestionService
     {
         return PurchaseItem::query()
             ->with('purchase.supplier')
+            ->withSum(['receiptItems as confirmed_inspection_loss_quantity' => fn (Builder $query) => $query->whereHas('receipt', fn (Builder $receipt) => $receipt->where('status', ReceiptStatus::Confirmed))], 'inspection_loss_quantity')
             ->whereIn('ingredient_id', $ingredientIds)
             ->whereHas('purchase', fn (Builder $query) => $query->whereIn('status', [PurchaseStatus::Ordered, PurchaseStatus::Partial]))
             ->get();

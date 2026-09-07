@@ -57,7 +57,7 @@ class ReceiptService
             }
 
             /** @var Collection<int, PurchaseItem> $purchaseItems */
-            $purchaseItems = PurchaseItem::query()->where('purchase_id', $purchase->id)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $purchaseItems = PurchaseItem::query()->where('purchase_id', $purchase->id)->with(['receiptItems' => fn ($query) => $query->whereHas('receipt', fn ($receipt) => $receipt->where('status', ReceiptStatus::Confirmed))])->orderBy('id')->lockForUpdate()->get()->keyBy('id');
             $receiptItems = $lockedReceipt->items()->orderBy('id')->get();
             if ($receiptItems->isEmpty()) {
                 throw new ReceiptValidationException('入荷確定には1件以上の明細が必要です。');
@@ -67,8 +67,10 @@ class ReceiptService
                 if (! $purchaseItem || $purchaseItem->ingredient_id !== $item->ingredient_id) {
                     throw new ReceiptValidationException('入荷明細と発注明細の対応が不正です。');
                 }
-                $remaining = bcsub($purchaseItem->ordered_quantity, $purchaseItem->received_quantity, 3);
-                if (bccomp($item->quantity, $remaining, 3) === 1) {
+                $accounted = bcadd($purchaseItem->received_quantity, $this->lossQuantity($purchaseItem->receiptItems), 3);
+                $remaining = bcsub($purchaseItem->ordered_quantity, $accounted, 3);
+                $currentAccounted = bcadd($item->quantity, $item->inspection_loss_quantity, 3);
+                if (bccomp($currentAccounted, $remaining, 3) === 1) {
                     throw new ReceiptValidationException('今回入荷数量が発注残数量を超えています。');
                 }
             }
@@ -85,23 +87,29 @@ class ReceiptService
                 $oldStock = $this->stockQuantity((int) $ingredientId);
                 $group = $receiptItems->where('ingredient_id', $ingredientId);
                 $incomingQuantity = $group->reduce(fn (string $sum, $item): string => bcadd($sum, $item->quantity, 3), '0.000');
-                $incomingValue = $group->reduce(fn (string $sum, $item): string => bcadd($sum, bcmul($item->quantity, $item->unit_cost, 7), 7), '0.0000000');
-                $costUpdates[$ingredientId] = $this->movingAverage($oldStock, $ingredient->moving_avg_cost, $incomingQuantity, $incomingValue);
+                if (bccomp($incomingQuantity, '0.000', 3) === 1) {
+                    $incomingValue = $group->reduce(fn (string $sum, $item): string => bcadd($sum, bcmul($item->quantity, $item->unit_cost, 7), 7), '0.0000000');
+                    $costUpdates[$ingredientId] = $this->movingAverage($oldStock, $ingredient->moving_avg_cost, $incomingQuantity, $incomingValue);
+                }
             }
 
             $lockedReceipt->update(['status' => ReceiptStatus::Confirmed, 'confirmed_by' => $user->id, 'confirmed_at' => now()]);
             foreach ($receiptItems as $item) {
-                StockMovement::query()->create(['ingredient_id' => $item->ingredient_id, 'movement_type' => StockMovementType::Purchase, 'quantity' => $item->quantity, 'unit_cost' => $item->unit_cost, 'reference_type' => 'RECEIPT_ITEM', 'reference_id' => $item->id, 'occurred_at' => $lockedReceipt->received_at, 'business_date' => $lockedReceipt->business_date, 'reason' => null, 'created_by' => $user->id, 'created_at' => now()]);
+                if (bccomp($item->quantity, '0.000', 3) === 1) {
+                    StockMovement::query()->create(['ingredient_id' => $item->ingredient_id, 'movement_type' => StockMovementType::Purchase, 'quantity' => $item->quantity, 'unit_cost' => $item->unit_cost, 'reference_type' => 'RECEIPT_ITEM', 'reference_id' => $item->id, 'occurred_at' => $lockedReceipt->received_at, 'business_date' => $lockedReceipt->business_date, 'reason' => null, 'created_by' => $user->id, 'created_at' => now()]);
+                }
                 $purchaseItem = $purchaseItems->get($item->purchase_item_id);
-                $purchaseItem->update(['received_quantity' => bcadd($purchaseItem->received_quantity, $item->quantity, 3)]);
+                if (bccomp($item->quantity, '0.000', 3) === 1) {
+                    $purchaseItem->update(['received_quantity' => bcadd($purchaseItem->received_quantity, $item->quantity, 3)]);
+                }
             }
             foreach ($costUpdates as $ingredientId => $movingAverageCost) {
                 $ingredients->get($ingredientId)->update(['moving_avg_cost' => $movingAverageCost]);
             }
 
             $purchaseItems->each->refresh();
-            $allReceived = $purchaseItems->every(fn (PurchaseItem $item): bool => bccomp($item->received_quantity, $item->ordered_quantity, 3) === 0);
-            $anyReceived = $purchaseItems->contains(fn (PurchaseItem $item): bool => bccomp($item->received_quantity, '0.000', 3) === 1);
+            $allReceived = $purchaseItems->every(fn (PurchaseItem $item): bool => bccomp(bcadd($item->received_quantity, $this->lossQuantity($item->receiptItems), 3), $item->ordered_quantity, 3) >= 0);
+            $anyReceived = $purchaseItems->contains(fn (PurchaseItem $item): bool => bccomp(bcadd($item->received_quantity, $this->lossQuantity($item->receiptItems), 3), '0.000', 3) === 1);
             $purchase->update(['status' => $allReceived ? PurchaseStatus::Received : ($anyReceived ? PurchaseStatus::Partial : PurchaseStatus::Ordered)]);
 
             return $lockedReceipt->load($this->relations());
@@ -129,8 +137,13 @@ class ReceiptService
             if (! $purchaseItem) {
                 throw new ReceiptValidationException('入荷明細と発注明細の対応が不正です。');
             }
-            $receipt->items()->create(['purchase_item_id' => $purchaseItem->id, 'ingredient_id' => $purchaseItem->ingredient_id, 'quantity' => $item['quantity'], 'unit' => $purchaseItem->ingredient->base_unit, 'unit_cost' => $item['unit_price']]);
+            $receipt->items()->create(['purchase_item_id' => $purchaseItem->id, 'ingredient_id' => $purchaseItem->ingredient_id, 'quantity' => $item['quantity'], 'unit' => $purchaseItem->ingredient->base_unit, 'unit_cost' => $item['unit_price'], 'inspection_loss_quantity' => $item['inspection_loss_quantity'] ?? '0.000', 'inspection_loss_reason' => $item['inspection_loss_reason'] ?? null, 'inspection_loss_note' => $item['inspection_loss_note'] ?? null]);
         }
+    }
+
+    private function lossQuantity(Collection $items): string
+    {
+        return $items->reduce(fn (string $sum, $item): string => bcadd($sum, $item->inspection_loss_quantity, 3), '0.000');
     }
 
     private function movingAverage(string $oldStock, string $oldCost, string $incomingQuantity, string $incomingValue): string

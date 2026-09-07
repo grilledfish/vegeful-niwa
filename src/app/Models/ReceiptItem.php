@@ -2,13 +2,14 @@
 
 namespace App\Models;
 
+use App\Enums\InspectionLossReason;
 use Database\Factories\ReceiptItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['receipt_id', 'purchase_item_id', 'ingredient_id', 'quantity', 'unit', 'unit_cost'])]
+#[Fillable(['receipt_id', 'purchase_item_id', 'ingredient_id', 'quantity', 'unit', 'unit_cost', 'inspection_loss_quantity', 'inspection_loss_reason', 'inspection_loss_note'])]
 class ReceiptItem extends Model
 {
     /** @use HasFactory<ReceiptItemFactory> */
@@ -31,6 +32,6 @@ class ReceiptItem extends Model
 
     protected function casts(): array
     {
-        return ['quantity' => 'decimal:3', 'unit_cost' => 'decimal:4'];
+        return ['quantity' => 'decimal:3', 'unit_cost' => 'decimal:4', 'inspection_loss_quantity' => 'decimal:3', 'inspection_loss_reason' => InspectionLossReason::class];
     }
 }

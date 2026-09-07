@@ -226,3 +226,14 @@
 - UI: 発注提案を買付提案、推奨発注量を推奨買付量、正式発注を買付確定、発注画面を買付、入荷画面を持帰り入庫と表示する。曜日根拠、買付サイクル、次回買付までの予測使用量を表示する。
 - Test: `MarketBuyCycleTest` 6 tests / 34 assertionsを追加した。buy_cycle、曜日平均、30日fallback、2日サイクル、summary連動、同日Receipt、部分入荷、二重計上、WASTE除外を検証する。既存ReorderSuggestionTestの期待値も新しい1日サイクルへ更新した。
 - ORM / Raw SQL: 追加コードはEloquent Relation、Carbon、Collectionを利用し、Raw SQLは追加していない。曜日需要は30日分のSALEを一括取得し、IngredientごとのN+1を避けた。
+
+## 2026-09-07 — Ticket 016: 青果買付・入荷差異管理
+
+- Schema / Enum: `receipt_items`へ`inspection_loss_quantity`、`inspection_loss_reason`、`inspection_loss_note`を追加するmigrationを作成した。数量0のロスのみ記録を許可し、数量・ロス数量の非負制約と理由EnumをPostgreSQL / SQLiteへ適用した。
+- Receipt変更: ReceiptItemへ差異項目を追加し、受入数量＋ロス数量で発注残とPurchaseのPARTIAL / RECEIVEDを判定する。ロス理由はDAMAGE、SPOILAGE、WEIGHT_DIFFERENCE、QUANTITY_DIFFERENCE、OTHERとした。
+- StockMovement / moving_avg_cost: Receipt確定時は実受入数量だけをPURCHASE movementへ反映し、ロスのみの行はmovementを作成しない。移動平均原価も実受入数量だけで既存計算を維持した。検品ロスはWASTEへ計上しない。
+- ReorderSuggestion: 確定済みReceiptItemの検品ロスをEloquentの`withSum()`で一括集計し、open_purchase_quantityから差し引いた。Purchase / Receiptの数量、accounted、remaining、inspection_loss_rateをResourceへ追加した。
+- Vue: 持帰り入庫画面へ今回受入、検品ロス、理由、メモ、処理後残量、ロス率を追加し、ロス数量は在庫へ加算されない旨を表示した。
+- Test: `InspectionLossTest` 9 tests / 51 assertionsを追加し、通常・部分・ロス完了・ロスのみ・超過拒否・入力検証・在庫移動・原価・発注残・immutableを検証した。
+- ORM / Raw SQL / N+1: 業務処理はEloquent、Relation、withSum、transaction、lockForUpdateを使用した。Ticket 016追加のアプリケーションコードにRaw SQLはない。Receipt / Purchaseの明細はeager loadで取得する。
+- 検証: PostgreSQLはmigration、専用9 tests / 51 assertions、全219 tests / 1038 assertionsを実行。SQLiteも専用・全Feature Testを実行する。

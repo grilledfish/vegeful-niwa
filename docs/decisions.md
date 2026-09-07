@@ -317,3 +317,12 @@
 - 予測日次使用量は次回買付日の曜日について過去30日間のSALEを集計し、3日以上の同曜日サンプルがある場合は曜日平均、それ未満は30日平均へフォールバックする。WASTEは需要に含めない。
 - `buy_cycle_days`はService定数を基準にリクエストで1〜30日へ拡張可能とし、休市日カレンダーは後続課題とする。車両・ドライバー・積載量管理は追加しない。
 - 現在庫はStockMovement合計、発注残はORDERED / PARTIALの未入荷数量とし、available_stockは両者を一度だけ加算する。
+
+## ADR-022: Ticket 016 青果買付・入荷差異管理
+
+- 状態: 採用
+- 決定日: 2026-09-07
+- PurchaseItemの買付数量とReceiptItemの実受入数量は一致しない場合があるため、ReceiptItemへ検品ロス数量・理由・メモを記録する。`accounted_quantity = received_quantity + inspection_loss_quantity` とし、発注数量に達した時点でPurchaseをRECEIVEDとする。
+- 検品ロスは一度も在庫へ入っていない数量であり、StockMovementやWASTE movementを作成しない。StockMovementとmoving_avg_costは実受入数量だけで更新する。
+- 発注残は `ordered_quantity - received_quantity - confirmed_inspection_loss_quantity` とし、0未満にはしない。Receipt確定後の差異記録はimmutableな既存Receipt方針に従う。
+- ロス理由はDAMAGE、SPOILAGE、WEIGHT_DIFFERENCE、QUANTITY_DIFFERENCE、OTHERとし、将来の仕入先別・商品別品質分析へ利用可能な形で保存する。品質評価機能自体は後続とする。
