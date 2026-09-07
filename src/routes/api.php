@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\InventoryCountController;
 use App\Http\Controllers\Api\InventoryDashboardController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductRecipeController;
+use App\Http\Controllers\Api\PurchaseAnalysisController;
 use App\Http\Controllers\Api\PurchaseController;
 use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\RecipeController;
@@ -45,6 +46,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('inventory-dashboard/low-stock', [InventoryDashboardController::class, 'lowStock']);
     Route::get('reorder-suggestions/summary', [ReorderSuggestionController::class, 'summary']);
     Route::get('reorder-suggestions/ingredients', [ReorderSuggestionController::class, 'ingredients']);
+    Route::get('purchase-analysis', PurchaseAnalysisController::class);
     Route::post('reorder-suggestions/create-purchases', [ReorderPurchaseController::class, 'store']);
     Route::get('ingredients/{ingredient}/stock-movements', [InventoryController::class, 'movements']);
     Route::post('inventory-counts/{inventoryCount}/confirm', [InventoryCountController::class, 'confirm']);

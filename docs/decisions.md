@@ -326,3 +326,10 @@
 - 検品ロスは一度も在庫へ入っていない数量であり、StockMovementやWASTE movementを作成しない。StockMovementとmoving_avg_costは実受入数量だけで更新する。
 - 発注残は `ordered_quantity - received_quantity - confirmed_inspection_loss_quantity` とし、0未満にはしない。Receipt確定後の差異記録はimmutableな既存Receipt方針に従う。
 - ロス理由はDAMAGE、SPOILAGE、WEIGHT_DIFFERENCE、QUANTITY_DIFFERENCE、OTHERとし、将来の仕入先別・商品別品質分析へ利用可能な形で保存する。品質評価機能自体は後続とする。
+## ADR-023 Ticket 017: 仕入・検品ロス分析
+
+- 決定: 分析対象日は`receipts.business_date`とし、`CONFIRMED` Receiptだけをリアルタイム集計する。DRAFTとCANCELLEDは正式実績に含めない。
+- 決定: 検品ロス推定額は`inspection_loss_quantity × receipt_items.unit_cost`で算出する参考指標であり、会計上の正式原価として保存しない。検品ロスからStockMovementを作らず、moving_avg_costにも影響させない。
+- 決定: 原材料別の数量は単位ごとに返し、kg・本・個など異なる単位の数量を総和しない。仕入先全体のロス評価は金額ベースとする。
+- 決定: 分析APIは既存モデルを起点としたEloquent集約クエリで構成する。比率と最終decimal整形はBCMathで行い、accountedが0の場合の率は`0.00`とする。
+- 影響: `GET /api/purchase-analysis`と参照専用Vue画面を追加した。集計専用テーブル、materialized view、チャート依存は追加しない。

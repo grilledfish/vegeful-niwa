@@ -237,3 +237,12 @@
 - Test: `InspectionLossTest` 9 tests / 51 assertionsを追加し、通常・部分・ロス完了・ロスのみ・超過拒否・入力検証・在庫移動・原価・発注残・immutableを検証した。
 - ORM / Raw SQL / N+1: 業務処理はEloquent、Relation、withSum、transaction、lockForUpdateを使用した。Ticket 016追加のアプリケーションコードにRaw SQLはない。Receipt / Purchaseの明細はeager loadで取得する。
 - 検証: PostgreSQLはmigration、専用9 tests / 51 assertions、全219 tests / 1038 assertionsを実行。SQLiteも専用・全Feature Testを実行する。
+## 2026-09-07 — Ticket 017: 仕入・検品ロス分析ダッシュボード
+
+- 実装: `GET /api/purchase-analysis`、PurchaseAnalysisService、Resource、Request、Policy、参照用Vue画面を追加した。期間はJSTの`receipts.business_date`で指定する。
+- 集計: CONFIRMED Receiptだけを対象に、受入金額、検品ロス推定額、原材料別、仕入先別、理由別、上位ランキングを既存データからリアルタイム集計する。異なる単位の数量は総和しない。
+- decimal: DBのnumeric集約を利用し、比率・表示用decimalはBCMathで整形した。検品ロス推定額は参考値で、正式原価・StockMovement・moving_avg_costへ影響させない。
+- UI / Policy: 期間プリセットと任意期間、KPI・分析表・ロス上位原材料を追加した。ADMIN、OWNER、BUYER、REVIEWERのみサーバー側で参照を許可する。
+- ORM / N+1: ReceiptItem、PurchaseItemを起点に固定数のEloquent集約クエリを使用し、明細ごとの個別Queryや全明細のPHPロードを避けた。`selectRaw`は集約上必要な積和に限定した。
+- DB / Migration: 分析のみで実現できるため新規migrationは作成していない。PostgreSQLを正本とし、SQLite互換の集約構文を使用する。
+- テスト / 検証: Ticket 017専用はSQLite / PostgreSQLとも5 tests / 41 assertions、全テストはSQLite / PostgreSQLとも224 tests / 1079 assertionsで成功した。Pint、npm run build、git diff --checkも成功した。次Ticketではデータ量増加時の集計性能とCSV出力を検討する。
