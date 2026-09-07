@@ -306,3 +306,14 @@
 - 正式発注は入荷を意味しないため、StockMovement、Receipt、Ingredient.moving_avg_costは変更しない。入荷時のReceipt確定処理だけが在庫・原価を更新する。
 - 推奨発注量は意思決定支援値であり上限ではないため、推奨量を超える数量の正式発注を許可する。
 - 正式発注処理はEloquent、`lockForUpdate()`、単一transactionを使用し、Controllerには業務ロジックを置かない。
+
+## ADR-021: Ticket 015R 青果市場・自社持帰り買付モデル
+
+- 状態: 採用
+- 決定日: 2026-09-06
+- Purchaseは市場で買付が成立した事実、Receiptは自社2トントラックで持ち帰り検品した受入事実として分離する。ORDEREDは買付成立を示し、外部発注メールや配送完了を意味しない。
+- 買付後のReceiptは同日・翌日いずれも許可し、Receipt確定前はStockMovement、在庫、moving_avg_costを変更しない。持帰り入庫導線は既存Receipt作成・確定Serviceを再利用する。
+- 発注提案の補充日数は7日固定を廃止し、`DEFAULT_BUY_CYCLE_DAYS = 1`を基本とする。目標在庫は安全在庫＋次回買付までの予測使用量とする。
+- 予測日次使用量は次回買付日の曜日について過去30日間のSALEを集計し、3日以上の同曜日サンプルがある場合は曜日平均、それ未満は30日平均へフォールバックする。WASTEは需要に含めない。
+- `buy_cycle_days`はService定数を基準にリクエストで1〜30日へ拡張可能とし、休市日カレンダーは後続課題とする。車両・ドライバー・積載量管理は追加しない。
+- 現在庫はStockMovement合計、発注残はORDERED / PARTIALの未入荷数量とし、available_stockは両者を一度だけ加算する。

@@ -3,12 +3,20 @@
 namespace App\Services;
 
 use App\Enums\PurchaseStatus;
+use App\Enums\StockMovementType;
 use App\Models\PurchaseItem;
+use App\Models\StockMovement;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 class ReorderSuggestionService
 {
+    public const DEFAULT_BUY_CYCLE_DAYS = 1;
+
+    public const MIN_WEEKDAY_SAMPLE_COUNT = 3;
+
+    /** @deprecated Ticket 015R replaces the fixed replenishment horizon with buy cycles. */
     public const DEFAULT_REPLENISHMENT_DAYS = 7;
 
     private const PRIORITY_ORDER = [
@@ -20,9 +28,9 @@ class ReorderSuggestionService
 
     public function __construct(private readonly InventoryDashboardService $inventoryDashboard) {}
 
-    public function getSummary(): array
+    public function getSummary(array $filters = []): array
     {
-        $rows = collect($this->getSuggestions(['limit' => 100000]));
+        $rows = collect($this->getSuggestions(array_merge($filters, ['limit' => 100000])));
         $ordered = $rows->where('needs_order', true);
 
         return [
@@ -48,15 +56,22 @@ class ReorderSuggestionService
             return [];
         }
 
-        $purchaseItems = $this->purchaseItems($stockRows->keys()->all());
+        $ingredientIds = $stockRows->keys()->all();
+        $purchaseItems = $this->purchaseItems($ingredientIds);
         $openByIngredient = $purchaseItems->groupBy('ingredient_id');
+        $buyCycleDays = (int) ($filters['buy_cycle_days'] ?? self::DEFAULT_BUY_CYCLE_DAYS);
+        $weekdayUsage = $this->weekdayUsage($ingredientIds, $buyCycleDays);
 
-        $rows = $stockRows->map(function (array $stock) use ($openByIngredient): array {
+        $rows = $stockRows->map(function (array $stock) use ($openByIngredient, $weekdayUsage, $buyCycleDays): array {
             $items = $openByIngredient->get($stock['ingredient_id'], collect());
             $openQuantity = $this->calculateOpenPurchaseQuantity($items);
             $availableStock = $this->roundQuantity(bcadd($stock['current_stock'], $openQuantity, 6));
+            $weekday = $weekdayUsage[$stock['ingredient_id']] ?? ['quantity' => '0.000', 'sample_count' => 0];
+            $weekdayAverage = $this->calculateWeekdayAverageUsage($weekday['quantity'], $weekday['sample_count']);
             $averageDailyUsage = $this->calculateAverageDailyUsage($stock['usage_30_days']);
-            $targetStock = $this->calculateTargetStock($stock['safety_stock'], $averageDailyUsage);
+            $expectedDailyUsage = $this->calculateExpectedDailyUsage($weekdayAverage, $weekday['sample_count'], $averageDailyUsage);
+            $expectedUsageUntilNextBuy = $this->calculateExpectedUsageUntilNextBuy($expectedDailyUsage, $buyCycleDays);
+            $targetStock = $this->calculateTargetStock($stock['safety_stock'], $expectedUsageUntilNextBuy);
             $shortage = bcsub($targetStock, $availableStock, 6);
             $recommended = $this->calculateRecommendedQuantity($shortage);
             $priority = $this->calculatePriority($stock['current_stock'], $availableStock, $stock['safety_stock'], $targetStock);
@@ -81,6 +96,12 @@ class ReorderSuggestionService
                 'usage_30_days' => $stock['usage_30_days'],
                 'average_daily_usage' => $averageDailyUsage,
                 'average_daily_usage_7' => $this->roundQuantity(bcdiv($stock['usage_7_days'], '7', 6)),
+                'expected_daily_usage' => $expectedDailyUsage,
+                'weekday_average_usage' => $weekdayAverage,
+                'weekday_sample_count' => $weekday['sample_count'],
+                'expected_usage_until_next_buy' => $expectedUsageUntilNextBuy,
+                'buy_cycle_days' => $buyCycleDays,
+                'expected_usage_basis' => $weekdayAverage !== null && $weekday['sample_count'] >= self::MIN_WEEKDAY_SAMPLE_COUNT ? 'WEEKDAY' : '30_DAY_AVERAGE',
                 'target_stock' => $targetStock,
                 'shortage_quantity' => $this->calculateRecommendedQuantity($shortage),
                 'recommended_order_quantity' => $recommended,
@@ -120,9 +141,26 @@ class ReorderSuggestionService
         return $this->roundQuantity(bcdiv($usage30Days, '30', 6));
     }
 
-    public function calculateTargetStock(string $safetyStock, string $averageDailyUsage): string
+    public function calculateWeekdayAverageUsage(string $usage, int $sampleCount): ?string
     {
-        return $this->roundQuantity(bcadd($safetyStock, bcmul($averageDailyUsage, (string) self::DEFAULT_REPLENISHMENT_DAYS, 6), 6));
+        return $sampleCount >= self::MIN_WEEKDAY_SAMPLE_COUNT
+            ? $this->roundQuantity(bcdiv($usage, (string) $sampleCount, 6))
+            : null;
+    }
+
+    public function calculateExpectedDailyUsage(?string $weekdayAverage, int $sampleCount, string $fallback): string
+    {
+        return $weekdayAverage !== null && $sampleCount >= self::MIN_WEEKDAY_SAMPLE_COUNT ? $weekdayAverage : $fallback;
+    }
+
+    public function calculateExpectedUsageUntilNextBuy(string $expectedDailyUsage, ?int $buyCycleDays = null): string
+    {
+        return $this->roundQuantity(bcmul($expectedDailyUsage, (string) ($buyCycleDays ?? self::DEFAULT_BUY_CYCLE_DAYS), 6));
+    }
+
+    public function calculateTargetStock(string $safetyStock, string $expectedUsageUntilNextBuy): string
+    {
+        return $this->roundQuantity(bcadd($safetyStock, $expectedUsageUntilNextBuy, 6));
     }
 
     public function calculateRecommendedQuantity(string $shortage): string
@@ -157,6 +195,31 @@ class ReorderSuggestionService
             ->whereIn('ingredient_id', $ingredientIds)
             ->whereHas('purchase', fn (Builder $query) => $query->whereIn('status', [PurchaseStatus::Ordered, PurchaseStatus::Partial]))
             ->get();
+    }
+
+    private function weekdayUsage(array $ingredientIds, int $buyCycleDays): array
+    {
+        $today = CarbonImmutable::today('Asia/Tokyo');
+        $dates = StockMovement::query()
+            ->whereIn('ingredient_id', $ingredientIds)
+            ->where('movement_type', StockMovementType::Sale)
+            ->whereBetween('business_date', [$today->subDays(29)->toDateString(), $today->toDateString()])
+            ->get(['ingredient_id', 'business_date', 'quantity']);
+        $targetWeekday = $today->addDays($buyCycleDays)->dayOfWeekIso;
+
+        return $dates->groupBy('ingredient_id')->map(function (Collection $rows) use ($targetWeekday): array {
+            $sampleDates = [];
+            $quantity = '0.000';
+            foreach ($rows as $row) {
+                if ($row->business_date->dayOfWeekIso !== $targetWeekday) {
+                    continue;
+                }
+                $sampleDates[$row->business_date->toDateString()] = true;
+                $quantity = bcadd($quantity, bcsub('0.000', $row->quantity, 3), 3);
+            }
+
+            return ['quantity' => $quantity, 'sample_count' => count($sampleDates)];
+        })->all();
     }
 
     private function sumKnownAmounts(Collection $rows): string

@@ -102,10 +102,10 @@ class ReorderSuggestionTest extends TestCase
         $row = collect($this->actingAs($user)->getJson('/api/reorder-suggestions/ingredients')->json('data'))->firstWhere('ingredient_id', $ingredient->id);
         $this->assertSame('30.000', $row['usage_30_days']);
         $this->assertSame('1.000', $row['average_daily_usage']);
-        $this->assertSame('10.000', $row['target_stock']);
+        $this->assertSame('4.000', $row['target_stock']);
         $this->assertSame('7.000', $row['available_stock']);
-        $this->assertSame('3.000', $row['recommended_order_quantity']);
-        $this->assertTrue($row['needs_order']);
+        $this->assertSame('0.000', $row['recommended_order_quantity']);
+        $this->assertFalse($row['needs_order']);
         $this->assertSame('青森仕入先', $row['supplier']['name']);
     }
 
@@ -120,10 +120,10 @@ class ReorderSuggestionTest extends TestCase
         $row = collect($this->actingAs($user)->getJson('/api/reorder-suggestions/ingredients')->json('data'))->firstWhere('ingredient_id', $ingredient->id);
         $this->assertSame('30.000', $row['usage_30_days']);
         $this->assertSame('1.000', $row['average_daily_usage']);
-        $this->assertSame('10.000', $row['target_stock']);
-        $this->assertSame('5.000', $row['shortage_quantity']);
-        $this->assertSame('5.000', $row['recommended_order_quantity']);
-        $this->assertSame('500.00', $row['estimated_order_amount']);
+        $this->assertSame('4.000', $row['target_stock']);
+        $this->assertSame('0.000', $row['shortage_quantity']);
+        $this->assertSame('0.000', $row['recommended_order_quantity']);
+        $this->assertSame('0.00', $row['estimated_order_amount']);
     }
 
     public function test_priorities_cover_critical_high_medium_and_none(): void

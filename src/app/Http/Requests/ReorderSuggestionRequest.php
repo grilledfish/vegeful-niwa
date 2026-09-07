@@ -21,6 +21,7 @@ class ReorderSuggestionRequest extends FormRequest
             'sort' => ['sometimes', 'in:priority,name,supplier,recommended_order_quantity,estimated_order_amount,available_stock'],
             'direction' => ['sometimes', 'in:asc,desc'],
             'limit' => ['sometimes', 'integer', 'min:1', 'max:100'],
+            'buy_cycle_days' => ['sometimes', 'integer', 'min:1', 'max:30'],
         ];
     }
 }

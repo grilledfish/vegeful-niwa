@@ -216,3 +216,13 @@
 - Test: `PurchaseOrderingTest` 9 tests / 32 assertionsを追加し、DRAFT→ORDERED、ordered_at、発注残、Ticket 014連携、再発注拒否、immutable、権限、rollback、在庫非変更を検証した。既存PurchaseMasterTestとも回帰確認した。
 - ORM / Raw SQL: Ticket 015追加コードにRaw SQLはない。既存Purchase / PurchaseItem Relationとtransactionを利用している。
 - 実行結果: PostgreSQLは`migrate:fresh --seed`、Ticket 015の9 tests / 32 assertions、全204 tests / 953 assertionsが成功した。SQLiteもTicket 015の9 tests / 32 assertions、全204 tests / 953 assertionsが成功した。Pint、npm build、`git diff --check`も成功した。
+
+## 2026-09-06 — Ticket 015R: 青果市場・自社持帰り買付モデル対応
+
+- 業務モデル: Purchase / Receiptを統合せず、Purchaseは市場買付成立、Receiptは自社持帰り後の検品・受入として扱う。ORDEREDから同日または翌日のReceipt作成・確定を可能にし、既存ReceiptServiceの在庫・移動平均原価更新を再利用する。
+- 持帰り導線: Purchase詳細に「持帰り入庫」ボタンを追加し、既存Receipt画面をPurchase起点で開いて未入荷明細を初期表示する。Receiptは自動確定しない。
+- ReorderSuggestionService: `DEFAULT_BUY_CYCLE_DAYS = 1`、`MIN_WEEKDAY_SAMPLE_COUNT = 3`を追加した。次回買付日の曜日について過去30日SALEを一括取得し、曜日平均を優先、不足時は30日平均へフォールバックする。`expected_daily_usage`、`weekday_average_usage`、`weekday_sample_count`、`expected_usage_until_next_buy`、`buy_cycle_days`、`expected_usage_basis`を既存レスポンスへ追加した。
+- 計算: `target_stock = safety_stock + expected_usage_until_next_buy`、`available_stock = current_stock + open_purchase_quantity`、推奨量は差分の正数のみとする。ORDERED 10→未入荷10、Receipt 4→在庫4＋残6、Receipt 10→在庫10＋残0となり、二重計上しない。
+- UI: 発注提案を買付提案、推奨発注量を推奨買付量、正式発注を買付確定、発注画面を買付、入荷画面を持帰り入庫と表示する。曜日根拠、買付サイクル、次回買付までの予測使用量を表示する。
+- Test: `MarketBuyCycleTest` 6 tests / 34 assertionsを追加した。buy_cycle、曜日平均、30日fallback、2日サイクル、summary連動、同日Receipt、部分入荷、二重計上、WASTE除外を検証する。既存ReorderSuggestionTestの期待値も新しい1日サイクルへ更新した。
+- ORM / Raw SQL: 追加コードはEloquent Relation、Carbon、Collectionを利用し、Raw SQLは追加していない。曜日需要は30日分のSALEを一括取得し、IngredientごとのN+1を避けた。

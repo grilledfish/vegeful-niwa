@@ -4,6 +4,7 @@ import { hasAnyRole } from '../config/masters';
 import { ApiError, apiClient } from '../services/api/client';
 
 const props = defineProps({ user: { type: Object, required: true } });
+const emit = defineEmits(['open-receipt']);
 const rows = ref([]); const suppliers = ref([]); const ingredients = ref([]); const selected = ref(null);
 const meta = ref({ current_page: 1, last_page: 1, total: 0 }); const mode = ref('list'); const loading = ref(false);
 const errors = ref({}); const errorMessage = ref(''); const message = ref('');
@@ -12,6 +13,8 @@ const form = reactive({ supplier_id: '', purchase_date: new Date().toLocaleDateS
 const canCreate = computed(() => hasAnyRole(props.user, ['ADMIN', 'BUYER', 'INPUT']));
 const canConfirm = computed(() => hasAnyRole(props.user, ['ADMIN', 'OWNER', 'BUYER']));
 const canEdit = computed(() => selected.value?.status === 'DRAFT' && canCreate.value);
+const statusLabels = { DRAFT: '買付下書き', ORDERED: '買付済', PARTIAL: '一部入庫', RECEIVED: '入庫完了', CANCELLED: '取消' };
+function statusLabel(status) { return statusLabels[status] ?? status; }
 
 function friendly(error) { if (error instanceof ApiError && error.status === 403) return 'この操作を行う権限がありません。'; if (error instanceof ApiError && error.status === 409) return error.message; return error instanceof ApiError && error.status < 500 ? error.message : '通信に失敗しました。時間をおいて再度お試しください。'; }
 function addItem(item = {}) { form.items.push({ ingredient_id: item.ingredient_id ?? '', quantity: item.quantity ?? '', unit_price: item.unit_price ?? '' }); }
@@ -27,6 +30,7 @@ async function loadMasters() { const [supplierResponse, ingredientResponse] = aw
 async function openDetail(row) { loading.value = true; try { selected.value = (await apiClient.get(`/api/purchases/${row.id}`)).data; mode.value = 'detail'; } catch (error) { errorMessage.value = friendly(error); } finally { loading.value = false; } }
 function openCreate() { selected.value = null; resetForm(); mode.value = 'form'; }
 function openEdit() { resetForm(selected.value); mode.value = 'form'; }
+function openTakeHomeReceipt() { emit('open-receipt', selected.value.id); }
 async function save() {
     loading.value = true; errors.value = {}; errorMessage.value = '';
     try { const response = selected.value ? await apiClient.put(`/api/purchases/${selected.value.id}`, form) : await apiClient.post('/api/purchases', form); selected.value = response.data; message.value = '発注を保存しました。'; mode.value = 'detail'; await load(); }
@@ -41,13 +45,13 @@ onMounted(async () => { await Promise.all([load(), loadMasters()]); });
 
 <template>
     <section class="master-page purchase-page">
-        <div class="page-heading"><div><p class="section-heading__eyebrow">PURCHASE ORDER</p><h1>発注{{ mode === 'list' ? '一覧' : mode === 'form' ? (selected ? '編集' : '登録') : '詳細' }}</h1></div>
+        <div class="page-heading"><div><p class="section-heading__eyebrow">MARKET BUY</p><h1>買付{{ mode === 'list' ? '一覧' : mode === 'form' ? (selected ? '編集' : '登録' ) : '詳細' }}</h1></div>
             <button v-if="mode === 'list' && canCreate" class="primary-button" @click="openCreate">新規登録</button><button v-else-if="mode !== 'list'" class="secondary-button" @click="mode = 'list'">一覧へ戻る</button></div>
         <p v-if="message" class="success-message" role="status">{{ message }}</p><p v-if="errorMessage" class="form-error" role="alert">{{ errorMessage }}</p>
 
         <template v-if="mode === 'list'">
             <form class="filter-panel purchase-filters" @submit.prevent="load(1)"><label>発注番号<input v-model.trim="filters.purchase_no"></label><label>仕入先<input v-model.trim="filters.supplier"></label><label>状態<select v-model="filters.status"><option value="">すべて</option><option v-for="status in ['DRAFT','ORDERED','PARTIAL','RECEIVED','CANCELLED']" :key="status">{{ status }}</option></select></label><label>発注日From<input v-model="filters.purchase_date_from" type="date"></label><label>発注日To<input v-model="filters.purchase_date_to" type="date"></label><label>入荷予定From<input v-model="filters.expected_date_from" type="date"></label><label>入荷予定To<input v-model="filters.expected_date_to" type="date"></label><button class="secondary-button">検索</button></form>
-            <div class="table-wrap"><table><thead><tr><th>発注番号</th><th>仕入先</th><th>発注日</th><th>入荷予定日</th><th>状態</th><th>予定金額</th><th>操作</th></tr></thead><tbody><tr v-for="row in rows" :key="row.id"><td data-label="発注番号">{{ row.purchase_no }}</td><td data-label="仕入先">{{ row.supplier.name }}</td><td data-label="発注日">{{ row.purchase_date }}</td><td data-label="入荷予定日">{{ row.expected_date ?? '—' }}</td><td data-label="状態"><span class="state-badge">{{ row.status }}</span></td><td data-label="予定金額">{{ row.total_amount }}</td><td data-label="操作"><button class="text-button" @click="openDetail(row)">詳細</button></td></tr></tbody></table></div>
+            <div class="table-wrap"><table><thead><tr><th>発注番号</th><th>仕入先</th><th>発注日</th><th>入荷予定日</th><th>状態</th><th>予定金額</th><th>操作</th></tr></thead><tbody><tr v-for="row in rows" :key="row.id"><td data-label="発注番号">{{ row.purchase_no }}</td><td data-label="仕入先">{{ row.supplier.name }}</td><td data-label="発注日">{{ row.purchase_date }}</td><td data-label="入荷予定日">{{ row.expected_date ?? '—' }}</td><td data-label="状態"><span class="state-badge">{{ statusLabel(row.status) }}</span></td><td data-label="予定金額">{{ row.total_amount }}</td><td data-label="操作"><button class="text-button" @click="openDetail(row)">詳細</button></td></tr></tbody></table></div>
             <nav class="pagination"><button :disabled="meta.current_page <= 1" @click="load(meta.current_page - 1)">前へ</button><span>{{ meta.current_page }} / {{ meta.last_page }}（{{ meta.total }}件）</span><button :disabled="meta.current_page >= meta.last_page" @click="load(meta.current_page + 1)">次へ</button></nav>
         </template>
 
@@ -58,9 +62,9 @@ onMounted(async () => { await Promise.all([load(), loadMasters()]); });
             <div class="form-actions"><button class="primary-button" :disabled="loading">保存</button><button class="secondary-button" type="button" @click="mode = selected ? 'detail' : 'list'">キャンセル</button></div>
         </form>
 
-        <article v-else-if="selected" class="purchase-detail"><dl><div><dt>発注番号</dt><dd>{{ selected.purchase_no }}</dd></div><div><dt>仕入先</dt><dd>{{ selected.supplier.supplier_code }} {{ selected.supplier.name }}<span v-if="!selected.supplier.active">（現在無効）</span></dd></div><div><dt>状態</dt><dd>{{ selected.status }}</dd></div><div><dt>発注日</dt><dd>{{ selected.purchase_date }}</dd></div><div><dt>正式発注日時</dt><dd>{{ selected.ordered_at ?? '未発注' }}</dd></div><div><dt>入荷予定日</dt><dd>{{ selected.expected_date ?? '—' }}</dd></div><div><dt>予定金額</dt><dd>{{ selected.total_amount }}</dd></div><div><dt>備考</dt><dd>{{ selected.remarks ?? '—' }}</dd></div></dl>
+            <article v-else-if="selected" class="purchase-detail"><dl><div><dt>発注番号</dt><dd>{{ selected.purchase_no }}</dd></div><div><dt>仕入先</dt><dd>{{ selected.supplier.supplier_code }} {{ selected.supplier.name }}<span v-if="!selected.supplier.active">（現在無効）</span></dd></div><div><dt>状態</dt><dd>{{ statusLabel(selected.status) }}</dd></div><div><dt>発注日</dt><dd>{{ selected.purchase_date }}</dd></div><div><dt>正式発注日時</dt><dd>{{ selected.ordered_at ?? '未発注' }}</dd></div><div><dt>入荷予定日</dt><dd>{{ selected.expected_date ?? '—' }}</dd></div><div><dt>予定金額</dt><dd>{{ selected.total_amount }}</dd></div><div><dt>備考</dt><dd>{{ selected.remarks ?? '—' }}</dd></div></dl>
             <div class="table-wrap"><table><thead><tr><th>原材料</th><th>数量</th><th>単位</th><th>単価</th><th>金額</th><th>入荷済数量</th></tr></thead><tbody><tr v-for="item in selected.items" :key="item.id"><td>{{ item.ingredient.ingredient_code }} {{ item.ingredient.name }}<span v-if="!item.ingredient.active">（現在無効）</span></td><td>{{ item.quantity }}</td><td>{{ item.unit }}</td><td>{{ item.unit_price }}</td><td>{{ item.line_amount }}</td><td>{{ item.received_quantity }}</td></tr></tbody></table></div>
-            <div class="form-actions"><button v-if="canEdit" class="secondary-button" @click="openEdit">編集</button><button v-if="selected.status === 'DRAFT' && canConfirm" class="primary-button" :disabled="loading" @click="confirmPurchase">{{ loading ? '発注処理中…' : '正式発注' }}</button><button v-if="['DRAFT','ORDERED'].includes(selected.status) && canConfirm" class="danger-button" :disabled="loading" @click="cancelPurchase">取消</button></div>
+            <div class="form-actions"><button v-if="canEdit" class="secondary-button" @click="openEdit">編集</button><button v-if="['ORDERED','PARTIAL'].includes(selected.status) && canCreate" class="secondary-button" @click="openTakeHomeReceipt">持帰り入庫</button><button v-if="selected.status === 'DRAFT' && canConfirm" class="primary-button" :disabled="loading" @click="confirmPurchase">{{ loading ? '買付確定中…' : '買付確定' }}</button><button v-if="['DRAFT','ORDERED'].includes(selected.status) && canConfirm" class="danger-button" :disabled="loading" @click="cancelPurchase">取消</button></div>
         </article>
     </section>
 </template>

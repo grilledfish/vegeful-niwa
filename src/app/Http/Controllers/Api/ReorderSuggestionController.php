@@ -16,7 +16,7 @@ class ReorderSuggestionController extends Controller
     {
         Gate::authorize('viewReorderSuggestions');
 
-        return new ReorderSuggestionResource($this->service->getSummary());
+        return new ReorderSuggestionResource($this->service->getSummary($request->validated()));
     }
 
     public function ingredients(ReorderSuggestionRequest $request): ReorderSuggestionResource

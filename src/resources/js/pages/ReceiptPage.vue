@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { hasAnyRole } from '../config/masters';
 import { ApiError, apiClient } from '../services/api/client';
 
-const props = defineProps({ user: { type: Object, required: true } });
+const props = defineProps({ user: { type: Object, required: true }, purchaseId: { type: [Number, String], default: null } });
 const rows = ref([]); const purchases = ref([]); const selected = ref(null); const selectedPurchase = ref(null); const mode = ref('list'); const loading = ref(false); const errors = ref({}); const errorMessage = ref(''); const message = ref('');
 const meta = ref({ current_page: 1, last_page: 1, total: 0 });
 const filters = reactive({ receipt_no: '', purchase_no: '', status: '', business_date_from: '', business_date_to: '' });
@@ -23,11 +23,11 @@ async function save() { loading.value = true; errors.value = {}; errorMessage.va
 async function transition(action, body = {}) { loading.value = true; try { selected.value = (await apiClient.post(`/api/receipts/${selected.value.id}/${action}`, body)).data; message.value = action === 'confirm' ? '入荷を確定し、在庫と移動平均原価を更新しました。' : '入荷を取り消しました。'; await Promise.all([load(), loadPurchases()]); } catch (error) { errorMessage.value = friendly(error); } finally { loading.value = false; } }
 async function confirmReceipt() { if (window.confirm('入荷を確定して在庫と原価へ反映しますか？')) await transition('confirm'); }
 async function cancelReceipt() { if (!window.confirm('この下書き入荷を取り消しますか？')) return; const reason = window.prompt('取消理由（任意）', ''); if (reason !== null) await transition('cancel', { reason }); }
-onMounted(async () => { await Promise.all([load(), loadPurchases()]); });
+onMounted(async () => { await Promise.all([load(), loadPurchases()]); if (props.purchaseId) { resetForm(); form.purchase_id = String(props.purchaseId); await choosePurchase(); mode.value = 'form'; } });
 </script>
 
 <template>
-    <section class="master-page"><div class="page-heading"><div><p class="section-heading__eyebrow">RECEIPT</p><h1>入荷{{ mode === 'list' ? '一覧' : mode === 'form' ? (selected ? '編集' : '登録') : '詳細' }}</h1></div><button v-if="mode === 'list' && canCreate" class="primary-button" @click="openCreate">新規登録</button><button v-else-if="mode !== 'list'" class="secondary-button" @click="mode = 'list'">一覧へ戻る</button></div>
+    <section class="master-page"><div class="page-heading"><div><p class="section-heading__eyebrow">TAKE-HOME RECEIPT</p><h1>持帰り入庫{{ mode === 'list' ? '一覧' : mode === 'form' ? (selected ? '編集' : '登録') : '詳細' }}</h1></div><button v-if="mode === 'list' && canCreate" class="primary-button" @click="openCreate">新規登録</button><button v-else-if="mode !== 'list'" class="secondary-button" @click="mode = 'list'">一覧へ戻る</button></div>
         <p v-if="message" class="success-message">{{ message }}</p><p v-if="errorMessage" class="form-error">{{ errorMessage }}</p>
         <template v-if="mode === 'list'"><form class="filter-panel purchase-filters" @submit.prevent="load(1)"><label>入荷番号<input v-model="filters.receipt_no"></label><label>発注番号<input v-model="filters.purchase_no"></label><label>状態<select v-model="filters.status"><option value="">すべて</option><option>DRAFT</option><option>CONFIRMED</option><option>CANCELLED</option></select></label><label>業務日From<input v-model="filters.business_date_from" type="date"></label><label>業務日To<input v-model="filters.business_date_to" type="date"></label><button class="secondary-button">検索</button></form>
             <div class="table-wrap"><table><thead><tr><th>入荷番号</th><th>発注番号</th><th>仕入先</th><th>入荷日時</th><th>業務日</th><th>状態</th><th>操作</th></tr></thead><tbody><tr v-for="row in rows" :key="row.id"><td>{{ row.receipt_no }}</td><td>{{ row.purchase.purchase_no }}</td><td>{{ row.purchase.supplier.name }}</td><td>{{ row.received_at }}</td><td>{{ row.business_date }}</td><td>{{ row.status }}</td><td><button class="text-button" @click="openDetail(row)">詳細</button></td></tr></tbody></table></div><nav class="pagination"><button :disabled="meta.current_page <= 1" @click="load(meta.current_page - 1)">前へ</button><span>{{ meta.current_page }} / {{ meta.last_page }}（{{ meta.total }}件）</span><button :disabled="meta.current_page >= meta.last_page" @click="load(meta.current_page + 1)">次へ</button></nav></template>
