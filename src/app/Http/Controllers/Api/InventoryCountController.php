@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\IdempotencyOperation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelInventoryCountRequest;
 use App\Http\Requests\ConfirmInventoryCountRequest;
@@ -12,6 +13,7 @@ use App\Models\InventoryCount;
 use App\Services\InventoryOperationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\Response;
 
 class InventoryCountController extends Controller
 {
@@ -49,17 +51,17 @@ class InventoryCountController extends Controller
         return new InventoryCountResource($this->service->updateCount($inventoryCount, $request->validated()));
     }
 
-    public function confirm(ConfirmInventoryCountRequest $request, InventoryCount $inventoryCount): InventoryCountResource
+    public function confirm(ConfirmInventoryCountRequest $request, InventoryCount $inventoryCount): Response
     {
         Gate::authorize('confirm', $inventoryCount);
 
-        return new InventoryCountResource($this->service->confirmCount($inventoryCount, $request->user()));
+        return $this->idempotent($request, IdempotencyOperation::InventoryCountConfirm, 'INVENTORY_COUNT', $inventoryCount->id, fn () => new InventoryCountResource($this->service->confirmCount($inventoryCount, $request->user())));
     }
 
-    public function cancel(CancelInventoryCountRequest $request, InventoryCount $inventoryCount): InventoryCountResource
+    public function cancel(CancelInventoryCountRequest $request, InventoryCount $inventoryCount): Response
     {
         Gate::authorize('cancel', $inventoryCount);
 
-        return new InventoryCountResource($this->service->cancelCount($inventoryCount, $request->user(), $request->validated('reason')));
+        return $this->idempotent($request, IdempotencyOperation::InventoryCountCancel, 'INVENTORY_COUNT', $inventoryCount->id, fn () => new InventoryCountResource($this->service->cancelCount($inventoryCount, $request->user(), $request->validated('reason'))));
     }
 }

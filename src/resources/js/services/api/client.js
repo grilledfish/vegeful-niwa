@@ -54,6 +54,11 @@ export const apiClient = {
     delete: (path, options = {}) => request(path, { ...options, method: 'DELETE' }),
 };
 
+export function newIdempotencyKey() {
+    if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    return `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
 export function initializeCsrf() {
     return apiClient.get('/sanctum/csrf-cookie');
 }

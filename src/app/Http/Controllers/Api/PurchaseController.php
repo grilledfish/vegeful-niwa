@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\IdempotencyOperation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelPurchaseRequest;
 use App\Http\Requests\ConfirmPurchaseRequest;
@@ -12,6 +13,7 @@ use App\Http\Resources\PurchaseResource;
 use App\Models\Purchase;
 use App\Services\PurchaseService;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\Response;
 
 class PurchaseController extends Controller
 {
@@ -47,24 +49,24 @@ class PurchaseController extends Controller
         return new PurchaseResource($this->service->update($purchase, $request->validated()));
     }
 
-    public function confirm(ConfirmPurchaseRequest $request, Purchase $purchase): PurchaseResource
+    public function confirm(ConfirmPurchaseRequest $request, Purchase $purchase): Response
     {
         Gate::authorize('confirm', $purchase);
 
-        return new PurchaseResource($this->service->orderPurchase($purchase, $request->user()));
+        return $this->idempotent($request, IdempotencyOperation::PurchaseConfirm, 'PURCHASE', $purchase->id, fn () => new PurchaseResource($this->service->orderPurchase($purchase, $request->user())));
     }
 
-    public function order(ConfirmPurchaseRequest $request, Purchase $purchase): PurchaseResource
+    public function order(ConfirmPurchaseRequest $request, Purchase $purchase): Response
     {
         Gate::authorize('order', $purchase);
 
-        return new PurchaseResource($this->service->orderPurchase($purchase, $request->user()));
+        return $this->idempotent($request, IdempotencyOperation::PurchaseConfirm, 'PURCHASE', $purchase->id, fn () => new PurchaseResource($this->service->orderPurchase($purchase, $request->user())));
     }
 
-    public function cancel(CancelPurchaseRequest $request, Purchase $purchase): PurchaseResource
+    public function cancel(CancelPurchaseRequest $request, Purchase $purchase): Response
     {
         Gate::authorize('cancel', $purchase);
 
-        return new PurchaseResource($this->service->cancel($purchase, $request->user(), $request->validated('reason')));
+        return $this->idempotent($request, IdempotencyOperation::PurchaseCancel, 'PURCHASE', $purchase->id, fn () => new PurchaseResource($this->service->cancel($purchase, $request->user(), $request->validated('reason'))));
     }
 }

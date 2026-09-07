@@ -1,13 +1,14 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { hasAnyRole } from '../config/masters';
-import { ApiError, apiClient } from '../services/api/client';
+import { ApiError, apiClient, newIdempotencyKey } from '../services/api/client';
 
 const props = defineProps({ user: { type: Object, required: true }, purchaseId: { type: [Number, String], default: null } });
 const rows = ref([]); const purchases = ref([]); const selected = ref(null); const selectedPurchase = ref(null); const mode = ref('list'); const loading = ref(false); const errors = ref({}); const errorMessage = ref(''); const message = ref('');
 const meta = ref({ current_page: 1, last_page: 1, total: 0 });
 const filters = reactive({ receipt_no: '', purchase_no: '', status: '', business_date_from: '', business_date_to: '' });
 const form = reactive({ purchase_id: '', received_at: '', business_date: '', remarks: '', items: [] });
+let transitionKey = null; let transitionOperation = null;
 const canCreate = computed(() => hasAnyRole(props.user, ['ADMIN', 'BUYER', 'INPUT'])); const canCancel = computed(() => hasAnyRole(props.user, ['ADMIN', 'BUYER']));
 const lossReasons = { DAMAGE: '破損', SPOILAGE: '傷み', WEIGHT_DIFFERENCE: '重量差', QUANTITY_DIFFERENCE: '数量差', OTHER: 'その他' };
 function friendly(error) { if (error instanceof ApiError && error.status === 403) return 'この操作を行う権限がありません。'; return error instanceof ApiError && error.status < 500 ? error.message : '通信に失敗しました。時間をおいて再度お試しください。'; }
@@ -21,7 +22,7 @@ async function openCreate() { selected.value = null; resetForm(); selectedPurcha
 async function openDetail(row) { try { selected.value = (await apiClient.get(`/api/receipts/${row.id}`)).data; mode.value = 'detail'; } catch (error) { errorMessage.value = friendly(error); } }
 async function openEdit() { resetForm(selected.value); await choosePurchase(); const current = new Map(selected.value.items.map((item) => [item.purchase_item_id, item])); form.items.forEach((item) => { if (current.has(item.purchase_item_id)) { const existing = current.get(item.purchase_item_id); item.quantity = existing.quantity; item.inspection_loss_quantity = existing.inspection_loss_quantity; item.inspection_loss_reason = existing.inspection_loss_reason ?? ''; item.inspection_loss_note = existing.inspection_loss_note ?? ''; item.unit_price = existing.unit_price; } }); mode.value = 'form'; }
 async function save() { loading.value = true; errors.value = {}; errorMessage.value = ''; const payload = { ...form, received_at: new Date(form.received_at).toISOString(), items: form.items.map(({ purchase_item_id, quantity, inspection_loss_quantity, inspection_loss_reason, inspection_loss_note, unit_price }) => ({ purchase_item_id, quantity, inspection_loss_quantity, inspection_loss_reason: inspection_loss_reason || null, inspection_loss_note: inspection_loss_note || null, unit_price })) }; try { selected.value = (selected.value ? await apiClient.put(`/api/receipts/${selected.value.id}`, payload) : await apiClient.post('/api/receipts', payload)).data; message.value = '入荷を保存しました。'; mode.value = 'detail'; await load(); } catch (error) { errors.value = error instanceof ApiError ? error.errors : {}; errorMessage.value = Object.keys(errors.value).length ? '入力内容を確認してください。' : friendly(error); } finally { loading.value = false; } }
-async function transition(action, body = {}) { loading.value = true; try { selected.value = (await apiClient.post(`/api/receipts/${selected.value.id}/${action}`, body)).data; message.value = action === 'confirm' ? '入荷を確定し、在庫と移動平均原価を更新しました。' : '入荷を取り消しました。'; await Promise.all([load(), loadPurchases()]); } catch (error) { errorMessage.value = friendly(error); } finally { loading.value = false; } }
+async function transition(action, body = {}) { loading.value = true; if (transitionOperation !== action) { transitionOperation = action; transitionKey = newIdempotencyKey(); } try { selected.value = (await apiClient.post(`/api/receipts/${selected.value.id}/${action}`, body, { headers: { 'Idempotency-Key': transitionKey } })).data; transitionKey = null; transitionOperation = null; message.value = action === 'confirm' ? '入荷を確定し、在庫と移動平均原価を更新しました。' : '入荷を取り消しました。'; await Promise.all([load(), loadPurchases()]); } catch (error) { errorMessage.value = friendly(error); } finally { loading.value = false; } }
 async function confirmReceipt() { if (window.confirm('入荷を確定して在庫と原価へ反映しますか？')) await transition('confirm'); }
 async function cancelReceipt() { if (!window.confirm('この下書き入荷を取り消しますか？')) return; const reason = window.prompt('取消理由（任意）', ''); if (reason !== null) await transition('cancel', { reason }); }
 onMounted(async () => { await Promise.all([load(), loadPurchases()]); if (props.purchaseId) { resetForm(); form.purchase_id = String(props.purchaseId); await choosePurchase(); mode.value = 'form'; } });

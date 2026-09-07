@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { hasAnyRole } from '../config/masters';
-import { ApiError, apiClient } from '../services/api/client';
+import { ApiError, apiClient, newIdempotencyKey } from '../services/api/client';
 
 const props = defineProps({ user: { type: Object, required: true } });
 const emit = defineEmits(['open-receipt']);
@@ -10,6 +10,7 @@ const meta = ref({ current_page: 1, last_page: 1, total: 0 }); const mode = ref(
 const errors = ref({}); const errorMessage = ref(''); const message = ref('');
 const filters = reactive({ purchase_no: '', supplier: '', status: '', purchase_date_from: '', purchase_date_to: '', expected_date_from: '', expected_date_to: '', sort: 'purchase_date', direction: 'desc' });
 const form = reactive({ supplier_id: '', purchase_date: new Date().toLocaleDateString('sv-SE'), expected_date: '', remarks: '', items: [] });
+let transitionKey = null; let transitionOperation = null;
 const canCreate = computed(() => hasAnyRole(props.user, ['ADMIN', 'BUYER', 'INPUT']));
 const canConfirm = computed(() => hasAnyRole(props.user, ['ADMIN', 'OWNER', 'BUYER']));
 const canEdit = computed(() => selected.value?.status === 'DRAFT' && canCreate.value);
@@ -38,7 +39,7 @@ async function save() {
 }
 async function confirmPurchase() { if (!window.confirm(`${selected.value.supplier.name}へ${selected.value.items.length}件、${selected.value.total_amount}円で正式発注します。発注後は明細を編集できません。よろしいですか？`)) return; await transition('confirm'); }
 async function cancelPurchase() { if (!window.confirm('この発注を取り消しますか？取消後は復活できません。')) return; const reason = window.prompt('取消理由（任意）', ''); if (reason === null) return; await transition('cancel', { reason }); }
-async function transition(action, body = {}) { loading.value = true; errorMessage.value = ''; try { selected.value = (await apiClient.post(`/api/purchases/${selected.value.id}/${action}`, body)).data; message.value = action === 'confirm' ? '発注を確定しました。' : '発注を取り消しました。'; await load(); } catch (error) { errorMessage.value = friendly(error); } finally { loading.value = false; } }
+async function transition(action, body = {}) { loading.value = true; errorMessage.value = ''; if (transitionOperation !== action) { transitionOperation = action; transitionKey = newIdempotencyKey(); } try { selected.value = (await apiClient.post(`/api/purchases/${selected.value.id}/${action}`, body, { headers: { 'Idempotency-Key': transitionKey } })).data; transitionKey = null; transitionOperation = null; message.value = action === 'confirm' ? '発注を確定しました。' : '発注を取り消しました。'; await load(); } catch (error) { errorMessage.value = friendly(error); } finally { loading.value = false; } }
 function unitFor(id) { return ingredients.value.find((item) => item.id === Number(id))?.base_unit ?? '—'; }
 onMounted(async () => { await Promise.all([load(), loadMasters()]); });
 </script>

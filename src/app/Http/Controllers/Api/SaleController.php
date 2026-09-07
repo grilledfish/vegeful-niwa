@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\IdempotencyOperation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ListSaleRequest;
 use App\Http\Requests\StoreSaleRequest;
@@ -11,6 +12,7 @@ use App\Models\Sale;
 use App\Services\SaleService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\Response;
 
 class SaleController extends Controller
 {
@@ -54,10 +56,10 @@ class SaleController extends Controller
         return response()->noContent();
     }
 
-    public function confirm(Request $request, Sale $sale): SaleResource
+    public function confirm(Request $request, Sale $sale): Response
     {
         Gate::authorize('confirm', $sale);
 
-        return new SaleResource($this->service->confirmSale($sale, $request->user()));
+        return $this->idempotent($request, IdempotencyOperation::SaleConfirm, 'SALE', $sale->id, fn () => new SaleResource($this->service->confirmSale($sale, $request->user())));
     }
 }

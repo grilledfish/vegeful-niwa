@@ -1,13 +1,14 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { hasAnyRole } from '../config/masters';
-import { ApiError, apiClient } from '../services/api/client';
+import { ApiError, apiClient, newIdempotencyKey } from '../services/api/client';
 
 const props = defineProps({ user: { type: Object, required: true } });
 const section = ref('counts'); const mode = ref('list'); const rows = ref([]); const ingredients = ref([]); const selected = ref(null); const errorMessage = ref(''); const message = ref(''); const loading = ref(false);
 const countForm = reactive({ business_date: '', counted_at: '', remarks: '', items: [] });
 const wasteForm = reactive({ ingredient_id: '', quantity: '', reason_code: 'DAMAGE', reason_text: '', business_date: '', wasted_at: '', remarks: '' });
 const adjustmentForm = reactive({ ingredient_id: '', quantity: '', business_date: '', occurred_at: '', reason: '', remarks: '' });
+let transitionKey = null; let transitionOperation = null; let adjustmentKey = null;
 const labels = { counts: '棚卸', wastes: '廃棄', adjustments: '在庫調整' };
 const endpoint = computed(() => ({ counts: 'inventory-counts', wastes: 'wastes', adjustments: 'inventory-adjustments' })[section.value]);
 const canCreate = computed(() => section.value === 'adjustments' ? hasAnyRole(props.user, ['ADMIN', 'OWNER']) : hasAnyRole(props.user, ['ADMIN', 'BUYER', 'INPUT']));
@@ -22,8 +23,8 @@ function openCreate() { selected.value = null; resetForms(); mode.value = 'form'
 async function openDetail(row) { try { selected.value = (await apiClient.get(`/api/${endpoint.value}/${row.id}`)).data; mode.value = 'detail'; } catch (error) { errorMessage.value = friendly(error); } }
 function openEdit() { if (section.value === 'counts') Object.assign(countForm, { business_date: selected.value.business_date, counted_at: selected.value.counted_at.slice(0, 16), remarks: selected.value.remarks ?? '', items: selected.value.items.map((item) => ({ ingredient_id: item.ingredient_id, actual_quantity: item.actual_quantity })) }); else Object.assign(wasteForm, { ingredient_id: selected.value.ingredient_id, quantity: selected.value.quantity, reason_code: selected.value.reason_code, reason_text: selected.value.reason_text ?? '', business_date: selected.value.business_date, wasted_at: selected.value.wasted_at.slice(0, 16), remarks: selected.value.remarks ?? '' }); mode.value = 'form'; }
 function payload() { const source = section.value === 'counts' ? countForm : section.value === 'wastes' ? wasteForm : adjustmentForm; const result = { ...source }; for (const key of ['counted_at', 'wasted_at', 'occurred_at']) if (result[key]) result[key] = new Date(result[key]).toISOString(); return result; }
-async function save() { loading.value = true; errorMessage.value = ''; try { const url = `/api/${endpoint.value}${selected.value ? `/${selected.value.id}` : ''}`; selected.value = (selected.value ? await apiClient.put(url, payload()) : await apiClient.post(url, payload())).data; message.value = `${labels[section.value]}を保存しました。`; mode.value = 'detail'; await load(); } catch (error) { errorMessage.value = friendly(error); } finally { loading.value = false; } }
-async function transition(action) { if (!window.confirm(`${labels[section.value]}を${action === 'confirm' ? '確定' : '取消'}しますか？`)) return; try { const body = action === 'cancel' && section.value === 'counts' ? { reason: window.prompt('取消理由（任意）', '') ?? '' } : {}; selected.value = (await apiClient.post(`/api/${endpoint.value}/${selected.value.id}/${action}`, body)).data; message.value = `${labels[section.value]}を${action === 'confirm' ? '確定' : '取り消し'}ました。`; await load(); } catch (error) { errorMessage.value = friendly(error); } }
+async function save() { loading.value = true; errorMessage.value = ''; try { const url = `/api/${endpoint.value}${selected.value ? `/${selected.value.id}` : ''}`; const options = !selected.value && section.value === 'adjustments' ? { headers: { 'Idempotency-Key': adjustmentKey ??= newIdempotencyKey() } } : {}; selected.value = (selected.value ? await apiClient.put(url, payload()) : await apiClient.post(url, payload(), options)).data; adjustmentKey = null; message.value = `${labels[section.value]}を保存しました。`; mode.value = 'detail'; await load(); } catch (error) { errorMessage.value = friendly(error); } finally { loading.value = false; } }
+async function transition(action) { if (!window.confirm(`${labels[section.value]}を${action === 'confirm' ? '確定' : '取消'}しますか？`)) return; try { const body = action === 'cancel' && section.value === 'counts' ? { reason: window.prompt('取消理由（任意）', '') ?? '' } : {}; const operation = `${section.value}:${selected.value.id}:${action}`; if (transitionOperation !== operation) { transitionOperation = operation; transitionKey = newIdempotencyKey(); } selected.value = (await apiClient.post(`/api/${endpoint.value}/${selected.value.id}/${action}`, body, { headers: { 'Idempotency-Key': transitionKey } })).data; transitionKey = null; transitionOperation = null; message.value = `${labels[section.value]}を${action === 'confirm' ? '確定' : '取り消し'}ました。`; await load(); } catch (error) { errorMessage.value = friendly(error); } }
 onMounted(async () => { ingredients.value = (await apiClient.get('/api/ingredients?active=all&per_page=100')).data; resetForms(); await load(); });
 </script>
 

@@ -341,3 +341,13 @@
 - password、password_hash、token、Cookie、Authorization、sessionなどの秘密情報は保存しない。数量・金額はfloat化せずdecimal文字列で保存する。
 - 監査ログ閲覧はADMIN / OWNERのみとし、APIはページネーションと対象・操作・期間フィルタを必須とする。`occurred_at DESC, id DESC`で安定表示する。
 - LOGIN / LOGOUTは認証処理後に成功操作だけを記録する。ログイン失敗履歴や保存期限・アーカイブは後続Ticketとする。
+
+## ADR-025 Ticket 019: API冪等性
+
+- `Idempotency-Key`をPurchase、Receipt、InventoryCount、Waste、InventoryAdjustment、Saleの副作用確定APIで必須とする。キーの一意範囲は`user_id + idempotency_key + operation`とし、別ユーザーの同一文字列は別操作として扱う。
+- HTTP method、route、operation、正規化した業務bodyからSHA-256のrequest_hashを生成する。同一キー・同一hashは初回レスポンスを再生し、同一キー・異なるhashは409で拒否する。
+- 予約状態はPROCESSING、COMPLETED、FAILEDとする。DB UNIQUE制約とinsert race handlingで予約を一度だけ確保し、PROCESSINGの同時要求は409とする。
+- キー予約後の業務処理とCOMPLETEDおよびレスポンス保存は同一DB transactionで実行する。業務失敗時はCOMPLETEDにせずFAILEDとし、同じhashの再試行を許可する。500レスポンスは保存しない。
+- response_bodyは確定系ResourceのJSONだけを保存し、TTLは24時間とする。期限切れキーの再利用は追跡性を優先して禁止し、cleanupは後続Ticketとする。
+- Idempotency-Key自体は業務監査値へ自動追加せず、idempotency_keysの操作記録とTicket 018の監査ログを分離する。同一再送では業務処理・StockMovement・AuditLogを再実行しない。
+- Authorization、Cookie、session、CSRF、password等をrequest_hashや保存データへ含めない。対象APIの既存状態チェック、transaction、lockForUpdate、一意制約は維持する。

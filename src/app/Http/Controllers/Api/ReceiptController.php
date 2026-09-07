@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\IdempotencyOperation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelReceiptRequest;
 use App\Http\Requests\ConfirmReceiptRequest;
@@ -12,6 +13,7 @@ use App\Http\Resources\ReceiptResource;
 use App\Models\Receipt;
 use App\Services\ReceiptService;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\Response;
 
 class ReceiptController extends Controller
 {
@@ -47,17 +49,17 @@ class ReceiptController extends Controller
         return new ReceiptResource($this->service->update($receipt, $request->validated()));
     }
 
-    public function confirm(ConfirmReceiptRequest $request, Receipt $receipt): ReceiptResource
+    public function confirm(ConfirmReceiptRequest $request, Receipt $receipt): Response
     {
         Gate::authorize('confirm', $receipt);
 
-        return new ReceiptResource($this->service->confirm($receipt, $request->user()));
+        return $this->idempotent($request, IdempotencyOperation::ReceiptConfirm, 'RECEIPT', $receipt->id, fn () => new ReceiptResource($this->service->confirm($receipt, $request->user())));
     }
 
-    public function cancel(CancelReceiptRequest $request, Receipt $receipt): ReceiptResource
+    public function cancel(CancelReceiptRequest $request, Receipt $receipt): Response
     {
         Gate::authorize('cancel', $receipt);
 
-        return new ReceiptResource($this->service->cancel($receipt, $request->user(), $request->validated('reason')));
+        return $this->idempotent($request, IdempotencyOperation::ReceiptCancel, 'RECEIPT', $receipt->id, fn () => new ReceiptResource($this->service->cancel($receipt, $request->user(), $request->validated('reason'))));
     }
 }

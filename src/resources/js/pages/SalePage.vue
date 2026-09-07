@@ -1,11 +1,12 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { hasAnyRole } from '../config/masters';
-import { ApiError, apiClient } from '../services/api/client';
+import { ApiError, apiClient, newIdempotencyKey } from '../services/api/client';
 
 const props = defineProps({ user: { type: Object, required: true } });
 const rows = ref([]); const products = ref([]); const selected = ref(null); const editingItemId = ref(null); const mode = ref('list'); const loading = ref(false); const message = ref(''); const errorMessage = ref(''); const errors = ref({});
 const form = reactive({ sold_at: '', note: '' }); const itemForm = reactive({ product_id: '', quantity: '', sort_order: '' });
+let confirmKey = null;
 const canWrite = computed(() => hasAnyRole(props.user, ['ADMIN', 'OWNER', 'INPUT'])); const canConfirm = computed(() => hasAnyRole(props.user, ['ADMIN', 'OWNER'])); const canEdit = computed(() => selected.value?.status === 'DRAFT' && canWrite.value);
 function now() { const date = new Date(); return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16); }
 function friendly(error) { if (error instanceof ApiError && error.status === 403) return 'この操作を行う権限がありません。'; return error instanceof ApiError && error.status < 500 ? error.message : '通信に失敗しました。'; }
@@ -23,7 +24,7 @@ function editItem(item = null) { editingItemId.value = item?.id ?? null; Object.
 function cancelItemEdit() { editItem(); }
 async function saveItem() { try { const body = { product_id: itemForm.product_id, quantity: itemForm.quantity, sort_order: itemForm.sort_order || null }; if (editingItemId.value) await apiClient.patch(`/api/sale-items/${editingItemId.value}`, body); else await apiClient.post(`/api/sales/${selected.value.id}/items`, body); await openDetail(selected.value); } catch (error) { errorMessage.value = friendly(error); } }
 async function removeItem(item) { if (!window.confirm(`${item.product.name}を削除しますか？`)) return; try { await apiClient.delete(`/api/sale-items/${item.id}`); await openDetail(selected.value); } catch (error) { errorMessage.value = friendly(error); } }
-async function confirmSale() { if (!window.confirm('販売を確定しますか？確定後は変更できません。')) return; try { selected.value = (await apiClient.post(`/api/sales/${selected.value.id}/confirm`)).data; message.value = '販売を確定しました。'; await load(); } catch (error) { errorMessage.value = friendly(error); } }
+async function confirmSale() { if (!window.confirm('販売を確定しますか？確定後は変更できません。')) return; confirmKey ??= newIdempotencyKey(); try { selected.value = (await apiClient.post(`/api/sales/${selected.value.id}/confirm`, {}, { headers: { 'Idempotency-Key': confirmKey } })).data; confirmKey = null; message.value = '販売を確定しました。'; await load(); } catch (error) { errorMessage.value = friendly(error); } }
 async function removeSale() { if (!window.confirm('このDRAFT販売を削除しますか？')) return; try { await apiClient.delete(`/api/sales/${selected.value.id}`); message.value = 'DRAFT販売を削除しました。'; selected.value = null; mode.value = 'list'; await load(); } catch (error) { errorMessage.value = friendly(error); } }
 onMounted(async () => { const response = await apiClient.get('/api/products?active=1&per_page=100'); products.value = response.data; await load(); });
 </script>

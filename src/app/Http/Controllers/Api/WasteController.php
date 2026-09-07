@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\IdempotencyOperation;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CancelWasteRequest;
 use App\Http\Requests\ConfirmWasteRequest;
@@ -12,6 +13,7 @@ use App\Models\Waste;
 use App\Services\InventoryOperationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpFoundation\Response;
 
 class WasteController extends Controller
 {
@@ -45,17 +47,17 @@ class WasteController extends Controller
         return new WasteResource($this->service->updateWaste($waste, $request->validated()));
     }
 
-    public function confirm(ConfirmWasteRequest $request, Waste $waste): WasteResource
+    public function confirm(ConfirmWasteRequest $request, Waste $waste): Response
     {
         Gate::authorize('confirm', $waste);
 
-        return new WasteResource($this->service->confirmWaste($waste, $request->user()));
+        return $this->idempotent($request, IdempotencyOperation::WasteConfirm, 'WASTE', $waste->id, fn () => new WasteResource($this->service->confirmWaste($waste, $request->user())));
     }
 
-    public function cancel(CancelWasteRequest $request, Waste $waste): WasteResource
+    public function cancel(CancelWasteRequest $request, Waste $waste): Response
     {
         Gate::authorize('cancel', $waste);
 
-        return new WasteResource($this->service->cancelWaste($waste, $request->user()));
+        return $this->idempotent($request, IdempotencyOperation::WasteCancel, 'WASTE', $waste->id, fn () => new WasteResource($this->service->cancelWaste($waste, $request->user())));
     }
 }

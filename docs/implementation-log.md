@@ -255,3 +255,15 @@
 - 秘密情報 / decimal: password、password_hash、token、Cookie、Authorization等は監査値へ渡さない。数量・金額はdecimal文字列として保存する。
 - ORM / 性能: AuditLog Eloquent、FormRequest、Policy、Resourceを使用し、一覧は必要な監査ログだけをページネーション取得する。全Model Observerや外部ログ基盤は導入していない。
 - DB / 検証: 新規migrationはPostgreSQL / SQLite共通Schemaで作成した。専用テストは両DBで5 tests / 28 assertions、全テストは両DBで229 tests / 1107 assertions成功。Pint、npm build、git diff --checkも成功した。保存期限・アーカイブ、ログイン失敗監視は後続Ticketへ引き継ぐ。
+
+## 2026-09-08 — Ticket 019: API冪等性・二重登録防止
+
+- 実装内容: `idempotency_keys` migration、`IdempotencyKey` Model、`IdempotencyOperation` / `IdempotencyStatus` Enum、`IdempotencyService`を追加した。キー予約、request_hash、PROCESSING / COMPLETED / FAILED、レスポンス再生、失敗後再試行を共通化した。
+- 対象API: Purchase confirm/order/cancel、Receipt confirm/cancel、InventoryCount confirm/cancel、Waste confirm/cancel、InventoryAdjustment登録、Sale confirmを対象にし、GETや通常CRUDは対象外とした。
+- request hash / retry: method、route、operation、キー順を正規化した業務bodyからSHA-256を生成する。同一キー・同一payloadは初回JSONを`Idempotency-Replayed`付きで返し、異なるpayloadは409とする。TTLは24時間、期限後のキー再利用は不可とした。
+- 並行制御 / transaction: `(user_id, idempotency_key, operation)` UNIQUE、insert race handling、業務transactionとCOMPLETED保存の同一transactionを採用した。既存の状態チェック、lockForUpdate、StockMovement一意制約、監査ログtransactionは変更していない。
+- 監査連携: 再送ではPurchase / Receipt / Sale等の状態変更、在庫、moving_avg_cost、inspection loss、StockMovement、AuditLogを再実行しない。秘密情報はidempotency recordやhashへ保存しない。
+- Vue: 共通API clientへキー生成を追加し、Purchase、Receipt、棚卸・廃棄・在庫調整、Saleの確定系操作でキーを保持して再送する。送信中disabledも既存UIで維持した。
+- ORM / DB: IdempotencyKey EloquentとSchema Builderを使用し、PostgreSQL / SQLite共通migrationとした。Ticket 019追加コードにRaw SQLはない。
+- Test: `IdempotencyTest` 7 tests / 33 assertionsを追加し、必須キー、同一payload再生、payload不一致、Receiptの在庫・原価・ロス重複防止、在庫調整、ユーザー分離、失敗後再試行を確認した。
+- 検証結果: PostgreSQL / SQLiteとも専用7 tests / 33 assertions、全236 tests / 1140 assertionsが成功。PostgreSQL`migrate:fresh --seed`、Pint、npm build、git diff --checkも成功した。並行負荷試験、期限切れcleanup、Webhook等の外部冪等性は後続Ticketへ引き継ぐ。
