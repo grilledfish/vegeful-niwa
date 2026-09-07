@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\AuditAction;
 use App\Enums\RecipeType;
 use App\Enums\RecipeVersionStatus;
 use App\Exceptions\RecipeStateException;
@@ -23,6 +24,7 @@ class RecipeService
                 'created_by' => $user->id,
             ]);
             $recipe->versions()->create(['version_no' => 1, 'status' => RecipeVersionStatus::Draft, 'note' => $data['note'] ?? null, 'created_by' => $user->id]);
+            app(AuditLogService::class)->record(AuditAction::Create, 'RECIPE', $recipe->id, [], $recipe->only(['name', 'description', 'type', 'owner_user_id']), [], $user);
 
             return $this->load($recipe);
         });
@@ -30,9 +32,14 @@ class RecipeService
 
     public function updateRecipe(Recipe $recipe, array $data): Recipe
     {
-        $recipe->update(Arr::only($data, ['name', 'description']));
+        return DB::transaction(function () use ($recipe, $data): Recipe {
+            $locked = Recipe::query()->lockForUpdate()->findOrFail($recipe->id);
+            $before = $locked->only(['name', 'description', 'type', 'owner_user_id']);
+            $locked->update(Arr::only($data, ['name', 'description']));
+            app(AuditLogService::class)->record(AuditAction::Update, 'RECIPE', $locked->id, $before, $locked->refresh()->only(array_keys($before)));
 
-        return $this->load($recipe->refresh());
+            return $this->load($locked);
+        });
     }
 
     public function duplicateRecipe(Recipe $source, array $data, User $user): Recipe
@@ -48,6 +55,7 @@ class RecipeService
             foreach ($sourceVersion?->items ?? [] as $item) {
                 $version->items()->create($item->only(['ingredient_id', 'quantity', 'sort_order']));
             }
+            app(AuditLogService::class)->record(AuditAction::Create, 'RECIPE', $recipe->id, [], $recipe->only(['name', 'description', 'type', 'owner_user_id']), [], $user);
 
             return $this->load($recipe);
         });

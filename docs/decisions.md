@@ -333,3 +333,11 @@
 - 決定: 原材料別の数量は単位ごとに返し、kg・本・個など異なる単位の数量を総和しない。仕入先全体のロス評価は金額ベースとする。
 - 決定: 分析APIは既存モデルを起点としたEloquent集約クエリで構成する。比率と最終decimal整形はBCMathで行い、accountedが0の場合の率は`0.00`とする。
 - 影響: `GET /api/purchase-analysis`と参照専用Vue画面を追加した。集計専用テーブル、materialized view、チャート依存は追加しない。
+## ADR-024 Ticket 018: 監査ログ基盤
+
+- `audit_logs`はappend-onlyとし、通常業務から更新・削除するAPIは提供しない。監査ログの生成は明示的な業務Service / 認証処理から行う。
+- Purchase、Receipt、InventoryCount、Waste、InventoryAdjustment、Recipe、Sale、Product、Ingredient、Supplierの重要操作は、既存の業務transaction内で監査記録を作成する。監査記録失敗時は業務更新もrollbackする。
+- `user_id`に加えてactor_login_id、actor_display_nameを操作時点のスナップショットとして保存する。before / afterは業務上必要な項目だけを明示して保存する。
+- password、password_hash、token、Cookie、Authorization、sessionなどの秘密情報は保存しない。数量・金額はfloat化せずdecimal文字列で保存する。
+- 監査ログ閲覧はADMIN / OWNERのみとし、APIはページネーションと対象・操作・期間フィルタを必須とする。`occurred_at DESC, id DESC`で安定表示する。
+- LOGIN / LOGOUTは認証処理後に成功操作だけを記録する。ログイン失敗履歴や保存期限・アーカイブは後続Ticketとする。

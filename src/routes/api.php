@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\IngredientController;
 use App\Http\Controllers\Api\InventoryAdjustmentController;
@@ -25,6 +26,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('dashboard/sales-summary', [DashboardController::class, 'summary']);
+    Route::get('audit-logs', [AuditLogController::class, 'index']);
+    Route::get('audit-logs/{auditLog}', [AuditLogController::class, 'show']);
     Route::get('dashboard/sales-daily', [DashboardController::class, 'daily']);
     Route::get('dashboard/sales-monthly', [DashboardController::class, 'monthly']);
     Route::get('dashboard/products', [DashboardController::class, 'products']);

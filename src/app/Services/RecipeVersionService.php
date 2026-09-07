@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\AuditAction;
 use App\Enums\RecipeVersionStatus;
 use App\Exceptions\RecipeStateException;
 use App\Models\Recipe;
@@ -29,6 +30,7 @@ class RecipeVersionService
                     $version->items()->create($item->only(['ingredient_id', 'quantity', 'sort_order']));
                 }
             }
+            app(AuditLogService::class)->record(AuditAction::Create, 'RECIPE_VERSION', $version->id, [], ['recipe_id' => $version->recipe_id, 'version_no' => $version->version_no, 'status' => $version->status->value], [], $user);
 
             return $this->load($version);
         });
@@ -38,10 +40,12 @@ class RecipeVersionService
     {
         return DB::transaction(function () use ($version, $data): RecipeVersion {
             $locked = RecipeVersion::query()->lockForUpdate()->findOrFail($version->id);
+            $before = ['status' => $locked->status->value, 'note' => $locked->note];
             $this->ensureDraft($locked);
             if (array_key_exists('note', $data)) {
                 $locked->update(['note' => $data['note']]);
             }
+            app(AuditLogService::class)->record(AuditAction::Update, 'RECIPE_VERSION', $locked->id, $before, ['status' => $locked->status->value, 'note' => $locked->note]);
 
             return $this->load($locked);
         });
@@ -60,6 +64,7 @@ class RecipeVersionService
             $this->ensureDraft($target, 'DRAFTバージョンのみ公開できます。');
             RecipeVersion::query()->where('recipe_id', $recipeId)->where('status', RecipeVersionStatus::Active)->update(['status' => RecipeVersionStatus::Archived]);
             $target->update(['status' => RecipeVersionStatus::Active, 'published_at' => now()]);
+            app(AuditLogService::class)->record(AuditAction::Activate, 'RECIPE_VERSION', $target->id, ['status' => RecipeVersionStatus::Draft->value], ['status' => RecipeVersionStatus::Active->value]);
 
             return $this->load($target->refresh());
         });
@@ -71,7 +76,10 @@ class RecipeVersionService
             $locked = RecipeVersion::query()->lockForUpdate()->findOrFail($version->id);
             $this->ensureDraft($locked);
 
-            return $locked->items()->create($data)->load('ingredient');
+            $created = $locked->items()->create($data);
+            app(AuditLogService::class)->record(AuditAction::Create, 'RECIPE_VERSION_ITEM', $created->id, [], $created->only(['recipe_version_id', 'ingredient_id', 'quantity', 'sort_order']));
+
+            return $created->load('ingredient');
         });
     }
 
@@ -81,7 +89,9 @@ class RecipeVersionService
             $locked = RecipeVersionItem::query()->lockForUpdate()->findOrFail($item->id);
             $version = RecipeVersion::query()->lockForUpdate()->findOrFail($locked->recipe_version_id);
             $this->ensureDraft($version);
+            $before = $locked->only(['recipe_version_id', 'ingredient_id', 'quantity', 'sort_order']);
             $locked->update($data);
+            app(AuditLogService::class)->record(AuditAction::Update, 'RECIPE_VERSION_ITEM', $locked->id, $before, $locked->refresh()->only(['recipe_version_id', 'ingredient_id', 'quantity', 'sort_order']));
 
             return $locked->refresh()->load('ingredient');
         });
@@ -93,7 +103,9 @@ class RecipeVersionService
             $locked = RecipeVersionItem::query()->lockForUpdate()->findOrFail($item->id);
             $version = RecipeVersion::query()->lockForUpdate()->findOrFail($locked->recipe_version_id);
             $this->ensureDraft($version);
+            $before = $locked->only(['recipe_version_id', 'ingredient_id', 'quantity', 'sort_order']);
             $locked->delete();
+            app(AuditLogService::class)->record(AuditAction::Delete, 'RECIPE_VERSION_ITEM', $locked->id, $before, []);
         });
     }
 

@@ -246,3 +246,12 @@
 - ORM / N+1: ReceiptItem、PurchaseItemを起点に固定数のEloquent集約クエリを使用し、明細ごとの個別Queryや全明細のPHPロードを避けた。`selectRaw`は集約上必要な積和に限定した。
 - DB / Migration: 分析のみで実現できるため新規migrationは作成していない。PostgreSQLを正本とし、SQLite互換の集約構文を使用する。
 - テスト / 検証: Ticket 017専用はSQLite / PostgreSQLとも5 tests / 41 assertions、全テストはSQLite / PostgreSQLとも224 tests / 1079 assertionsで成功した。Pint、npm run build、git diff --checkも成功した。次Ticketではデータ量増加時の集計性能とCSV出力を検討する。
+## 2026-09-08 — Ticket 018: 監査ログ基盤
+
+- Schema / Model: `audit_logs` migration、`AuditLog` Model、AuditAction Enumを追加した。actor snapshot、occurred_at、before/after、metadata、IP、User-Agent、検索用indexを保持する。対象データへの多型FKは設けず、user_idのみnullOnDeleteとした。
+- Service: `AuditLogService`へ記録処理を一元化し、Request全体やModel全列を保存せず業務上必要な項目だけを記録する。既存のPurchase、Receipt、在庫業務、Recipe、Sale、マスタService / Controllerのtransaction境界内で利用する。
+- 監査対象: マスタCREATE/UPDATE/ACTIVATE/DEACTIVATE、Purchase・Receipt・InventoryCount・WasteのCREATE/UPDATE/CONFIRM/CANCEL、InventoryAdjustment、Recipe / Version変更、Sale CREATE/UPDATE/CONFIRM、LOGIN/LOGOUTを対象とした。検品ロス数量・理由もReceipt CONFIRMのafter_valuesへ含めた。
+- API / Policy / UI: `GET /api/audit-logs`と`GET /api/audit-logs/{auditLog}`を追加。ADMIN / OWNERのみ参照可能で、期間・user・action・対象・対象ID・login_idフィルタ、pagination、詳細比較画面を提供する。更新・削除APIは作成していない。
+- 秘密情報 / decimal: password、password_hash、token、Cookie、Authorization等は監査値へ渡さない。数量・金額はdecimal文字列として保存する。
+- ORM / 性能: AuditLog Eloquent、FormRequest、Policy、Resourceを使用し、一覧は必要な監査ログだけをページネーション取得する。全Model Observerや外部ログ基盤は導入していない。
+- DB / 検証: 新規migrationはPostgreSQL / SQLite共通Schemaで作成した。専用テストは両DBで5 tests / 28 assertions、全テストは両DBで229 tests / 1107 assertions成功。Pint、npm build、git diff --checkも成功した。保存期限・アーカイブ、ログイン失敗監視は後続Ticketへ引き継ぐ。

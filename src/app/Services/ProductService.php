@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\AuditAction;
 use App\Enums\RecipeType;
 use App\Models\Product;
 use App\Models\Recipe;
@@ -15,7 +16,10 @@ class ProductService
         return DB::transaction(function () use ($data): Product {
             $this->validateStandardRecipe($data['standard_recipe_id'] ?? null);
 
-            return $this->load(Product::query()->create($data));
+            $product = Product::query()->create($data);
+            app(AuditLogService::class)->record(AuditAction::Create, 'PRODUCT', $product->id, [], $product->only(['product_code', 'name', 'category_code', 'selling_price', 'tax_rate', 'active', 'standard_recipe_id']));
+
+            return $this->load($product);
         });
     }
 
@@ -25,7 +29,11 @@ class ProductService
             if (array_key_exists('standard_recipe_id', $data)) {
                 $this->validateStandardRecipe($data['standard_recipe_id']);
             }
+            $before = $product->only(['product_code', 'name', 'category_code', 'selling_price', 'tax_rate', 'active', 'standard_recipe_id']);
             $product->update($data);
+            $after = $product->refresh()->only(array_keys($before));
+            $action = array_key_exists('active', $data) && $before['active'] !== $after['active'] ? ($after['active'] ? AuditAction::Activate : AuditAction::Deactivate) : AuditAction::Update;
+            app(AuditLogService::class)->record($action, 'PRODUCT', $product->id, $before, $after);
 
             return $this->load($product->refresh());
         });

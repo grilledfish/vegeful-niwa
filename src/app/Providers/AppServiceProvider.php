@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
+use App\Policies\AuditLogPolicy;
 use App\Policies\DashboardPolicy;
 use App\Policies\InventoryDashboardPolicy;
 use App\Policies\PurchaseAnalysisPolicy;
@@ -26,6 +27,8 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::define('viewDashboard', [DashboardPolicy::class, 'view']);
+        Gate::define('viewAnyAuditLog', [AuditLogPolicy::class, 'viewAny']);
+        Gate::define('viewAuditLog', [AuditLogPolicy::class, 'view']);
         Gate::define('viewInventoryDashboard', [InventoryDashboardPolicy::class, 'view']);
         Gate::define('viewPurchaseAnalysis', [PurchaseAnalysisPolicy::class, 'view']);
         Gate::define('viewReorderSuggestions', [ReorderSuggestionPolicy::class, 'view']);

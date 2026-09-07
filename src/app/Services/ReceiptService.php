@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\AuditAction;
 use App\Enums\PurchaseStatus;
 use App\Enums\ReceiptStatus;
 use App\Enums\StockMovementType;
@@ -24,6 +25,7 @@ class ReceiptService
         return DB::transaction(function () use ($data, $user): Receipt {
             $receipt = Receipt::query()->create([...Arr::only($data, ['purchase_id', 'received_at', 'business_date', 'remarks']), 'receipt_no' => $this->nextNumber(), 'status' => ReceiptStatus::Draft, 'received_by' => $user->id]);
             $this->replaceItems($receipt, $data['items']);
+            app(AuditLogService::class)->record(AuditAction::Create, 'RECEIPT', $receipt->id, [], $this->auditValues($receipt), [], $user);
 
             return $receipt->load($this->relations());
         });
@@ -33,12 +35,14 @@ class ReceiptService
     {
         return DB::transaction(function () use ($receipt, $data): Receipt {
             $locked = Receipt::query()->lockForUpdate()->findOrFail($receipt->id);
+            $before = $this->auditValues($locked);
             if ($locked->status !== ReceiptStatus::Draft) {
                 throw new ReceiptStateException('下書き状態の入荷のみ更新できます。');
             }
             $locked->update(Arr::only($data, ['purchase_id', 'received_at', 'business_date', 'remarks']));
             $locked->items()->delete();
             $this->replaceItems($locked, $data['items']);
+            app(AuditLogService::class)->record(AuditAction::Update, 'RECEIPT', $locked->id, $before, $this->auditValues($locked));
 
             return $locked->load($this->relations());
         });
@@ -48,6 +52,7 @@ class ReceiptService
     {
         return DB::transaction(function () use ($receipt, $user): Receipt {
             $lockedReceipt = Receipt::query()->lockForUpdate()->findOrFail($receipt->id);
+            $before = $this->auditValues($lockedReceipt);
             if ($lockedReceipt->status !== ReceiptStatus::Draft) {
                 throw new ReceiptStateException('下書き状態の入荷のみ確定できます。');
             }
@@ -111,6 +116,7 @@ class ReceiptService
             $allReceived = $purchaseItems->every(fn (PurchaseItem $item): bool => bccomp(bcadd($item->received_quantity, $this->lossQuantity($item->receiptItems), 3), $item->ordered_quantity, 3) >= 0);
             $anyReceived = $purchaseItems->contains(fn (PurchaseItem $item): bool => bccomp(bcadd($item->received_quantity, $this->lossQuantity($item->receiptItems), 3), '0.000', 3) === 1);
             $purchase->update(['status' => $allReceived ? PurchaseStatus::Received : ($anyReceived ? PurchaseStatus::Partial : PurchaseStatus::Ordered)]);
+            app(AuditLogService::class)->record(AuditAction::Confirm, 'RECEIPT', $lockedReceipt->id, $before, $this->auditValues($lockedReceipt), [], $user);
 
             return $lockedReceipt->load($this->relations());
         });
@@ -120,10 +126,12 @@ class ReceiptService
     {
         return DB::transaction(function () use ($receipt, $user, $reason): Receipt {
             $locked = Receipt::query()->lockForUpdate()->findOrFail($receipt->id);
+            $before = $this->auditValues($locked);
             if ($locked->status !== ReceiptStatus::Draft) {
                 throw new ReceiptStateException('確定済み入荷の取消は未実装です。下書きのみ取消できます。');
             }
             $locked->update(['status' => ReceiptStatus::Cancelled, 'cancelled_by' => $user->id, 'cancelled_at' => now(), 'cancellation_reason' => $reason]);
+            app(AuditLogService::class)->record(AuditAction::Cancel, 'RECEIPT', $locked->id, $before, $this->auditValues($locked), ['reason' => $reason], $user);
 
             return $locked->load($this->relations());
         });
@@ -176,5 +184,10 @@ class ReceiptService
     private function relations(): array
     {
         return ['purchase.supplier', 'items.purchaseItem', 'items.ingredient', 'receivedBy', 'confirmedBy', 'cancelledBy'];
+    }
+
+    private function auditValues(Receipt $receipt): array
+    {
+        return ['purchase_id' => $receipt->purchase_id, 'status' => $receipt->status?->value, 'business_date' => $receipt->business_date?->format('Y-m-d'), 'items' => $receipt->items()->get(['purchase_item_id', 'ingredient_id', 'quantity', 'unit_cost', 'inspection_loss_quantity', 'inspection_loss_reason', 'inspection_loss_note'])->map(fn ($item) => $item->only(['purchase_item_id', 'ingredient_id', 'quantity', 'unit_cost', 'inspection_loss_quantity', 'inspection_loss_reason', 'inspection_loss_note']))->all()];
     }
 }

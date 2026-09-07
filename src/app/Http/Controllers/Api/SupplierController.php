@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreSupplierRequest;
 use App\Http\Requests\UpdateSupplierRequest;
 use App\Http\Resources\SupplierResource;
 use App\Models\Supplier;
+use App\Services\AuditLogService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class SupplierController extends Controller
@@ -25,7 +28,12 @@ class SupplierController extends Controller
     {
         Gate::authorize('create', Supplier::class);
 
-        return new SupplierResource(Supplier::query()->create($request->validated()));
+        return new SupplierResource(DB::transaction(function () use ($request): Supplier {
+            $supplier = Supplier::query()->create($request->validated());
+            app(AuditLogService::class)->record(AuditAction::Create, 'SUPPLIER', $supplier->id, [], $supplier->only(['supplier_code', 'name', 'contact_name', 'telephone', 'email', 'active']));
+
+            return $supplier;
+        }));
     }
 
     public function show(Supplier $supplier): SupplierResource
@@ -38,7 +46,13 @@ class SupplierController extends Controller
     public function update(UpdateSupplierRequest $request, Supplier $supplier): SupplierResource
     {
         Gate::authorize('update', $supplier);
-        $supplier->update($request->validated());
+        DB::transaction(function () use ($supplier, $request): void {
+            $before = $supplier->only(['supplier_code', 'name', 'contact_name', 'telephone', 'email', 'active']);
+            $supplier->update($request->validated());
+            $after = $supplier->refresh()->only(array_keys($before));
+            $action = array_key_exists('active', $request->validated()) && $before['active'] !== $after['active'] ? ($after['active'] ? AuditAction::Activate : AuditAction::Deactivate) : AuditAction::Update;
+            app(AuditLogService::class)->record($action, 'SUPPLIER', $supplier->id, $before, $after);
+        });
 
         return new SupplierResource($supplier->refresh());
     }

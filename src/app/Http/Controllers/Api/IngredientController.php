@@ -2,12 +2,15 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\AuditAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreIngredientRequest;
 use App\Http\Requests\UpdateIngredientRequest;
 use App\Http\Resources\IngredientResource;
 use App\Models\Ingredient;
+use App\Services\AuditLogService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class IngredientController extends Controller
@@ -25,7 +28,12 @@ class IngredientController extends Controller
     {
         Gate::authorize('create', Ingredient::class);
 
-        return new IngredientResource(Ingredient::query()->create($request->validated()));
+        return new IngredientResource(DB::transaction(function () use ($request): Ingredient {
+            $ingredient = Ingredient::query()->create($request->validated());
+            app(AuditLogService::class)->record(AuditAction::Create, 'INGREDIENT', $ingredient->id, [], $ingredient->only(['ingredient_code', 'name', 'base_unit', 'standard_cost', 'moving_avg_cost', 'minimum_stock', 'safety_stock', 'active']));
+
+            return $ingredient;
+        }));
     }
 
     public function show(Ingredient $ingredient): IngredientResource
@@ -38,7 +46,13 @@ class IngredientController extends Controller
     public function update(UpdateIngredientRequest $request, Ingredient $ingredient): IngredientResource
     {
         Gate::authorize('update', $ingredient);
-        $ingredient->update($request->validated());
+        DB::transaction(function () use ($ingredient, $request): void {
+            $before = $ingredient->only(['ingredient_code', 'name', 'base_unit', 'standard_cost', 'moving_avg_cost', 'minimum_stock', 'safety_stock', 'active']);
+            $ingredient->update($request->validated());
+            $after = $ingredient->refresh()->only(array_keys($before));
+            $action = array_key_exists('active', $request->validated()) && $before['active'] !== $after['active'] ? ($after['active'] ? AuditAction::Activate : AuditAction::Deactivate) : AuditAction::Update;
+            app(AuditLogService::class)->record($action, 'INGREDIENT', $ingredient->id, $before, $after);
+        });
 
         return new IngredientResource($ingredient->refresh());
     }

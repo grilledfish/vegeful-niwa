@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\AuditAction;
 use App\Enums\PurchaseStatus;
 use App\Exceptions\PurchaseStateException;
 use App\Models\Purchase;
@@ -20,6 +21,7 @@ class PurchaseService
                 'total_amount' => $this->total($data['items']), 'created_by' => $user->id,
             ]);
             $this->replaceItems($purchase, $data['items']);
+            app(AuditLogService::class)->record(AuditAction::Create, 'PURCHASE', $purchase->id, [], $this->auditValues($purchase));
 
             return $purchase->load($this->relations());
         });
@@ -29,12 +31,14 @@ class PurchaseService
     {
         return DB::transaction(function () use ($purchase, $data): Purchase {
             $locked = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
+            $before = $this->auditValues($locked);
             if ($locked->status !== PurchaseStatus::Draft) {
                 throw new PurchaseStateException('下書き状態の発注のみ更新できます。');
             }
             $locked->update([...Arr::only($data, ['supplier_id', 'purchase_date', 'expected_date', 'remarks']), 'total_amount' => $this->total($data['items'])]);
             $locked->items()->delete();
             $this->replaceItems($locked, $data['items']);
+            app(AuditLogService::class)->record(AuditAction::Update, 'PURCHASE', $locked->id, $before, $this->auditValues($locked));
 
             return $locked->load($this->relations());
         });
@@ -44,6 +48,7 @@ class PurchaseService
     {
         return DB::transaction(function () use ($purchase, $user): Purchase {
             $locked = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
+            $before = $this->auditValues($locked);
             if ($locked->status !== PurchaseStatus::Draft) {
                 throw new PurchaseStateException('下書き状態の発注のみ確定できます。');
             }
@@ -59,6 +64,7 @@ class PurchaseService
             }
             $orderedAt = now();
             $locked->update(['status' => PurchaseStatus::Ordered, 'ordered_at' => $orderedAt, 'confirmed_by' => $user->id, 'confirmed_at' => $orderedAt]);
+            app(AuditLogService::class)->record(AuditAction::Confirm, 'PURCHASE', $locked->id, $before, $this->auditValues($locked), [], $user);
 
             return $locked->load($this->relations());
         });
@@ -73,10 +79,12 @@ class PurchaseService
     {
         return DB::transaction(function () use ($purchase, $user, $reason): Purchase {
             $locked = Purchase::query()->lockForUpdate()->findOrFail($purchase->id);
+            $before = $this->auditValues($locked);
             if (! in_array($locked->status, [PurchaseStatus::Draft, PurchaseStatus::Ordered], true)) {
                 throw new PurchaseStateException('この発注は取消できません。');
             }
             $locked->update(['status' => PurchaseStatus::Cancelled, 'cancelled_by' => $user->id, 'cancelled_at' => now(), 'cancellation_reason' => $reason]);
+            app(AuditLogService::class)->record(AuditAction::Cancel, 'PURCHASE', $locked->id, $before, $this->auditValues($locked), [], $user);
 
             return $locked->load($this->relations());
         });
@@ -107,5 +115,10 @@ class PurchaseService
     private function relations(): array
     {
         return ['supplier', 'items.ingredient', 'createdBy', 'confirmedBy', 'cancelledBy'];
+    }
+
+    private function auditValues(Purchase $purchase): array
+    {
+        return ['status' => $purchase->status?->value, 'supplier_id' => $purchase->supplier_id, 'purchase_date' => $purchase->purchase_date?->format('Y-m-d'), 'total_amount' => (string) $purchase->total_amount, 'items' => $purchase->items()->get(['ingredient_id', 'ordered_quantity', 'unit_price', 'amount'])->map(fn ($item) => $item->only(['ingredient_id', 'ordered_quantity', 'unit_price', 'amount']))->all()];
     }
 }
