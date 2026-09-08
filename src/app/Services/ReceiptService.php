@@ -83,6 +83,7 @@ class ReceiptService
 
             $ingredientIds = $receiptItems->pluck('ingredient_id')->unique()->sort()->values();
             $ingredients = Ingredient::query()->whereIn('id', $ingredientIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $stockQuantities = $this->stockQuantities($ingredientIds);
             if ($ingredients->count() !== $ingredientIds->count()) {
                 throw new ReceiptValidationException('入荷対象の原材料が存在しません。');
             }
@@ -90,7 +91,7 @@ class ReceiptService
             $costUpdates = [];
             foreach ($ingredientIds as $ingredientId) {
                 $ingredient = $ingredients->get($ingredientId);
-                $oldStock = $this->stockQuantity((int) $ingredientId);
+                $oldStock = $stockQuantities->get((int) $ingredientId, '0.000');
                 $group = $receiptItems->where('ingredient_id', $ingredientId);
                 $incomingQuantity = $group->reduce(fn (string $sum, $item): string => bcadd($sum, $item->quantity, 3), '0.000');
                 if (bccomp($incomingQuantity, '0.000', 3) === 1) {
@@ -151,6 +152,7 @@ class ReceiptService
             $movements = StockMovement::query()->where('movement_type', StockMovementType::Purchase)->where('reference_type', 'RECEIPT_ITEM')->whereIn('reference_id', $items->pluck('id'))->orderBy('id')->lockForUpdate()->get()->keyBy('reference_id');
             $ingredientIds = $items->pluck('ingredient_id')->unique()->sort()->values();
             $ingredients = Ingredient::query()->whereIn('id', $ingredientIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $stockQuantities = $this->stockQuantities($ingredientIds);
             foreach ($items as $item) {
                 if (bccomp($item->quantity, '0.000', 3) === 1 && ! $movements->has($item->id)) {
                     throw new ReceiptStateException('入荷元の在庫移動を確認できないため取消できません。');
@@ -167,7 +169,7 @@ class ReceiptService
                 })->exists()) {
                     throw new ReceiptStateException('後続の在庫移動が存在するため入荷を取消できません。');
                 }
-                $stock = $this->stockQuantity((int) $ingredientId);
+                $stock = $stockQuantities->get((int) $ingredientId, '0.000');
                 $quantity = $original->reduce(fn (string $sum, $movement): string => bcadd($sum, $movement->quantity, 3), '0.000');
                 if (bccomp($stock, $quantity, 3) < 0) {
                     throw new ReceiptStateException('取消すると在庫が不足するため処理できません。');
@@ -240,9 +242,19 @@ class ReceiptService
         return bcadd($value, '0.00005', 4);
     }
 
-    private function stockQuantity(int $ingredientId): string
+    private function stockQuantities(Collection $ingredientIds): Collection
     {
-        return StockMovement::query()->where('ingredient_id', $ingredientId)->get(['quantity'])->reduce(fn (string $sum, StockMovement $movement): string => bcadd($sum, $movement->quantity, 3), '0.000');
+        if ($ingredientIds->isEmpty()) {
+            return collect();
+        }
+
+        return StockMovement::query()
+            ->whereIn('ingredient_id', $ingredientIds)
+            ->select('ingredient_id')
+            ->selectRaw('COALESCE(SUM(quantity), 0) AS total_quantity')
+            ->groupBy('ingredient_id')
+            ->pluck('total_quantity', 'ingredient_id')
+            ->map(fn (mixed $quantity): string => bcadd((string) $quantity, '0.000', 3));
     }
 
     private function nextNumber(): string

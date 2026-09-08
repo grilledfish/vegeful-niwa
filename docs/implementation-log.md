@@ -300,3 +300,18 @@
 - E2E / 回帰: 既存のPurchaseOrdering、InspectionLoss、ReceiptConfirmation、SaleInventoryAndProfit、InventoryOperations、ConfirmedTransactionReversal、OperationalHardeningテストを日次サマリーと合わせて回帰した。`DailyOperationsTest`は3 tests / 26 assertionsで、KPI、DRAFT、CANCELLED除外、JST境界、権限、0件安全性を検証した。SQLite / PostgreSQLの全テストは各256 tests / 1327 assertionsで成功した。
 - 品質: `pint --test`は254 filesで成功、`npm run build`、`git diff --check`も成功した。PostgreSQLは`migrate:fresh --seed`後に全テストを実行した。Ticket 022では新規migrationを追加していない。
 - 未決事項: 日次締め、status別の詳細フィルタを保持した深いリンク、集計キャッシュ、店舗別集計はTicket 023以降へ引き継ぐ。
+
+## 2026-09-08 — Ticket 023: 品質・障害耐性・セキュリティ・性能
+
+- Transaction監査: Purchase、Receipt、Sale、Waste、InventoryCount、InventoryAdjustment、各reversalは既存Serviceのtransaction境界、lockForUpdate、AuditLog同時記録を確認した。既存の途中Exception rollbackテストを維持し、StockMovement・原価・snapshot・statusの部分成功を残さない。
+- Rollback / reversal: Receipt、Sale、Waste、棚卸、在庫調整、逆movementの既存Feature Testと`ConfirmedTransactionReversalTest`を回帰し、棚卸取消の後続movement判定は作成順IDも用いてテスト用の事前在庫を後続取引と誤認しないよう最小補正した。
+- Concurrency / lock order: 同一伝票は伝票row、関連明細、原材料をロックして状態再確認する既存方式を維持した。複数原材料はID昇順でロックする。タイミング依存のflakyな並行テストは追加せず、DB一意制約とIdempotencyの同一キー再送テストで二重処理を確認した。
+- Idempotency: 既存の同一payload再送、payload conflict、失敗後retry、StockMovement / AuditLog / received quantity / SaleItemCostの重複防止を回帰した。TTL 24時間をconfig化し、完了済みかつ30日より古いキーだけを削除する`idempotency:cleanup` Artisan commandとテストを追加した。GETは対象外のままとした。
+- Audit / authentication / authorization: AuditLogのtransaction境界、秘密情報非保存、ログイン時のACTIVE / LOCKED / INACTIVE判定、session regeneration / logout無効化、Sanctumの状態変更API保護、Policy / Gateを点検した。USERのAuditLog、日次運用、強い訂正操作への拒否テストを追加した。
+- Mass assignment / validation / DB制約: 通常Requestはstatus、confirmed_by、snapshot、moving_avg_cost等を受け付けず、Serviceの明示更新と既存CHECK / UNIQUE / FK / NOT NULLを維持した。新規migrationは追加していない。
+- Security / API error: API未処理例外は内部情報を返さない一般500 JSONへ変換し、認証・認可・404・validation等の既存例外形式は維持した。SQL injectionのsort allow-list、Vueの`v-html`不使用、password / token / Authorization等のログ・Audit非保存を確認した。
+- N+1 / performance: Receipt、Sale、棚卸、在庫調整の在庫判定でStockMovement全件をEloquentロードしてPHP reduceする経路をDB `SUM`集約へ変更した。複数原材料は1回のgroup aggregateで取得し、Dashboard、PurchaseAnalysis、DailyOperationsの既存集約方式を維持した。固定的な集約クエリ構造であり、全件load・線形query増加は追加していない。
+- Decimal / snapshot: BCMathとdecimal文字列を維持し、moving_avg_cost訂正後もSaleItemCost、過去粗利、逆movement元データを変更しない既存テストを回帰した。
+- Tests: `SystemHardeningTest` 2 testsを追加し、cleanup対象と強いAPI権限を確認した。Ticket 023関連の`SystemHardeningTest`、`IdempotencyTest`、`ConfirmedTransactionReversalTest`、`OperationalHardeningTest`、`DailyOperationsTest`を重点実行した。SQLite / PostgreSQLとも全258 tests / 1335 assertionsが成功した。
+- PostgreSQL / SQLite / quality: PostgreSQLは`migrate:fresh --seed`後、SQLiteは既存テストDBで全テストを実行し、両DBとも成功した。`pint --test`は257 filesで成功、`npm run build`はVite build成功、`git diff --check`も成功した。性能の本格負荷試験、分散lock、Queue、APMはTicket 024以降へ引き継ぐ。
+- 未決事項: 本番負荷試験、バックアップ・restore、監視、運用手順、flakyでない実負荷同時実行試験はTicket 024へ引き継ぐ。

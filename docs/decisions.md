@@ -382,3 +382,12 @@
 - 日次運用は日付別のKPI、在庫警告、DRAFTの未処理件数と業務画面への導線だけを提供する。永続的な日次締めstatus、締め後編集禁止、締め解除は追加しない。
 - 粗利を含むため、日次運用の権限は既存DashboardPolicy（ADMIN / OWNER / REVIEWER）に合わせる。既存のINPUT / BUYER向け在庫・仕入分析権限は変更しない。
 - 未決事項: 未処理一覧のstatus別深いリンク、営業日締め、日次集計のキャッシュ、店舗別集計は後続Ticketで検討する。
+
+## ADR-029 Ticket 023: MVP hardening（transaction・冪等性・性能・安全なエラー）
+
+- 状態変更を伴う主要業務は既存Serviceの`DB::transaction()`境界内で、業務更新、StockMovement、原価snapshot、AuditLog、冪等性完了記録を一体として扱う。途中例外時は全体をrollbackし、元movementを削除せず逆movementで復元する。
+- 複数原材料を扱う処理は原材料ID昇順で`lockForUpdate()`し、在庫数量はStockMovementのDB集約（`SUM(quantity)`）を正本とする。新たな分散lockや自動deadlock retryは追加しない。
+- Idempotency-KeyのTTLは既存仕様どおり24時間とし、`idempotency:cleanup`は設定された30日より古いCOMPLETEDだけを削除する。PROCESSING、FAILED、直近のCOMPLETEDは削除しない。cleanupは通常の業務処理と分離した明示的な運用コマンドとする。
+- APIの認証・認可・validation・状態競合の既存status（401 / 403 / 404 / 409 / 422）を維持し、未処理のAPI例外による500では内部stack trace、SQL、絶対パス、秘密値を返さず安全な一般メッセージを返す。CSRFを無効化しない。
+- 主要集計と在庫判定は全件Eloquentロードを避けてDB集約を使う。金額・数量・原価はBCMathとdecimal文字列を正本とし、Vueの表示整形以外でJavaScript/PHP float計算を行わない。SaleItemCost等のsnapshotとStockMovement台帳は後から書き換えない。
+- 本Ticketでは本格負荷試験、分散lock、Queue、集計cache、監視基盤は追加しない。PostgreSQLとSQLiteの機能回帰、固定クエリ構造の確認をMVPの性能確認とし、本番負荷試験はTicket 024以降へ引き継ぐ。

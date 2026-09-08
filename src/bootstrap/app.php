@@ -1,9 +1,14 @@
 <?php
 
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -19,4 +24,11 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+        $exceptions->render(function (Throwable $exception, Request $request) {
+            if (! $request->is('api/*') || $exception instanceof HttpExceptionInterface || $exception instanceof ValidationException || $exception instanceof AuthenticationException || $exception instanceof AuthorizationException || $exception instanceof ModelNotFoundException || method_exists($exception, 'render')) {
+                return null;
+            }
+
+            return response()->json(['message' => '処理に失敗しました。再度お試しいただき、改善しない場合は管理者へ連絡してください。'], 500);
+        });
     })->create();

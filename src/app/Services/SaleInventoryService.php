@@ -19,10 +19,11 @@ class SaleInventoryService
         $aggregatedUsage = $this->aggregateIngredientUsage($usage);
         $ingredientIds = $aggregatedUsage->keys()->sort()->values();
         $ingredients = $this->lockIngredients($ingredientIds);
+        $stockQuantities = $this->stockQuantities($ingredientIds);
         $negativeStockEvents = [];
 
         foreach ($aggregatedUsage as $ingredientId => $quantity) {
-            $before = $this->stockQuantity((int) $ingredientId);
+            $before = $stockQuantities->get((int) $ingredientId, '0.000');
             $after = bcsub($before, $quantity, 3);
             if (bccomp($after, '0.000', 3) < 0 && (bccomp($before, '0.000', 3) >= 0 || bccomp($after, $before, 3) < 0)) {
                 $reason = trim((string) $sale->negative_stock_reason);
@@ -104,12 +105,19 @@ class SaleInventoryService
         return Ingredient::query()->whereIn('id', $ingredientIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
     }
 
-    private function stockQuantity(int $ingredientId): string
+    private function stockQuantities(Collection $ingredientIds): Collection
     {
-        return StockMovement::query()->where('ingredient_id', $ingredientId)->get(['quantity'])->reduce(
-            fn (string $sum, StockMovement $movement): string => bcadd($sum, $movement->quantity, 3),
-            '0.000',
-        );
+        if ($ingredientIds->isEmpty()) {
+            return collect();
+        }
+
+        return StockMovement::query()
+            ->whereIn('ingredient_id', $ingredientIds)
+            ->select('ingredient_id')
+            ->selectRaw('COALESCE(SUM(quantity), 0) AS total_quantity')
+            ->groupBy('ingredient_id')
+            ->pluck('total_quantity', 'ingredient_id')
+            ->map(fn (mixed $quantity): string => bcadd((string) $quantity, '0.000', 3));
     }
 
     private function roundQuantity(string $value): string

@@ -18,8 +18,6 @@ use Throwable;
 
 class IdempotencyService
 {
-    private const TTL_HOURS = 24;
-
     public function execute(Request $request, IdempotencyOperation $operation, ?string $resourceType, ?int $resourceId, Closure $callback): Response|SymfonyResponse
     {
         $key = $this->validatedKey($request);
@@ -71,7 +69,7 @@ class IdempotencyService
                 'resource_type' => $resourceType,
                 'resource_id' => $resourceId,
                 'created_at' => now(),
-                'expires_at' => now()->addHours(self::TTL_HOURS),
+                'expires_at' => now()->addHours((int) config('idempotency.ttl_hours', 24)),
             ]), true];
         } catch (QueryException $exception) {
             $existing = IdempotencyKey::query()->where($attributes)->first();
@@ -104,7 +102,7 @@ class IdempotencyService
             'resource_type' => $resourceType,
             'resource_id' => $resourceId,
             'completed_at' => null,
-            'expires_at' => now()->addHours(self::TTL_HOURS),
+            'expires_at' => now()->addHours((int) config('idempotency.ttl_hours', 24)),
         ]);
 
         return $record;

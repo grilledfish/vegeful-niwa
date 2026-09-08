@@ -13,6 +13,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Waste;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class InventoryOperationService
@@ -54,12 +55,13 @@ class InventoryOperationService
                 throw new InventoryOperationException('棚卸確定には1件以上の明細が必要です。');
             }
             $ingredients = Ingredient::query()->whereIn('id', $items->pluck('ingredient_id'))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $stockQuantities = $this->stockQuantities($items->pluck('ingredient_id')->unique());
             foreach ($items as $item) {
                 $ingredient = $ingredients->get($item->ingredient_id);
                 if (! $ingredient) {
                     throw new InventoryOperationException('棚卸対象の原材料が存在しません。');
                 }
-                $theoretical = $this->stockQuantity($ingredient->id);
+                $theoretical = $stockQuantities->get($ingredient->id, '0.000');
                 $difference = bcsub($item->actual_quantity, $theoretical, 3);
                 $item->update(['theoretical_quantity' => $theoretical, 'difference_quantity' => $difference, 'unit' => $ingredient->base_unit]);
                 if (bccomp($difference, '0.000', 3) !== 0) {
@@ -215,12 +217,13 @@ class InventoryOperationService
             $movements = StockMovement::query()->where('movement_type', StockMovementType::Stocktake)->where('reference_type', 'INVENTORY_COUNT_ITEM')->whereIn('reference_id', $items->pluck('id'))->lockForUpdate()->get();
             $movementIds = $movements->pluck('id');
             Ingredient::query()->whereIn('id', $movements->pluck('ingredient_id')->unique())->orderBy('id')->lockForUpdate()->get();
+            $stockQuantities = $this->stockQuantities($movements->pluck('ingredient_id')->unique());
             $reverseIds = [];
             foreach ($movements as $movement) {
-                if (StockMovement::query()->where('ingredient_id', $movement->ingredient_id)->where('occurred_at', '>', $movement->occurred_at)->whereNotIn('id', $movementIds)->exists()) {
+                if (StockMovement::query()->where('ingredient_id', $movement->ingredient_id)->where('occurred_at', '>', $movement->occurred_at)->where('id', '>', $movement->id)->whereNotIn('id', $movementIds)->exists()) {
                     throw new InventoryOperationException('後続の在庫移動が存在するため棚卸を取消できません。');
                 }
-                if (bccomp(bcadd($this->stockQuantity($movement->ingredient_id), bcsub('0.000', $movement->quantity, 3), 3), '0.000', 3) < 0) {
+                if (bccomp(bcadd($stockQuantities->get($movement->ingredient_id, '0.000'), bcsub('0.000', $movement->quantity, 3), 3), '0.000', 3) < 0) {
                     throw new InventoryOperationException('取消すると在庫が不足するため処理できません。');
                 }
                 $reverseIds[] = $this->reversalMovement($movement, StockMovementType::StocktakeReversal, 'STOCKTAKE_REVERSAL', $locked->id, $reason, $user)->id;
@@ -235,13 +238,15 @@ class InventoryOperationService
 
     private function replaceCountItems(InventoryCount $count, array $items): void
     {
-        $ingredients = Ingredient::query()->whereIn('id', collect($items)->pluck('ingredient_id'))->get()->keyBy('id');
+        $ingredientIds = collect($items)->pluck('ingredient_id')->unique()->values();
+        $ingredients = Ingredient::query()->whereIn('id', $ingredientIds)->get()->keyBy('id');
+        $stockQuantities = $this->stockQuantities($ingredientIds);
         foreach ($items as $input) {
             $ingredient = $ingredients->get($input['ingredient_id']);
             if (! $ingredient) {
                 throw new InventoryOperationException('棚卸対象の原材料が存在しません。');
             }
-            $theoretical = $this->stockQuantity($ingredient->id);
+            $theoretical = $stockQuantities->get($ingredient->id, '0.000');
             $count->items()->create(['ingredient_id' => $ingredient->id, 'theoretical_quantity' => $theoretical, 'actual_quantity' => $input['actual_quantity'], 'difference_quantity' => bcsub($input['actual_quantity'], $theoretical, 3), 'unit' => $ingredient->base_unit]);
         }
     }
@@ -256,9 +261,24 @@ class InventoryOperationService
         return StockMovement::query()->create(['ingredient_id' => $movement->ingredient_id, 'movement_type' => $type, 'quantity' => bcsub('0.000', $movement->quantity, 3), 'unit_cost' => $movement->unit_cost, 'reference_type' => $referenceType, 'reference_id' => $referenceId, 'reversal_of_stock_movement_id' => $movement->id, 'occurred_at' => now(), 'business_date' => $movement->business_date, 'reason' => $reason, 'created_by' => $user->id, 'created_at' => now()]);
     }
 
+    private function stockQuantities(Collection $ingredientIds): Collection
+    {
+        if ($ingredientIds->isEmpty()) {
+            return collect();
+        }
+
+        return StockMovement::query()
+            ->whereIn('ingredient_id', $ingredientIds)
+            ->select('ingredient_id')
+            ->selectRaw('COALESCE(SUM(quantity), 0) AS total_quantity')
+            ->groupBy('ingredient_id')
+            ->pluck('total_quantity', 'ingredient_id')
+            ->map(fn (mixed $quantity): string => bcadd((string) $quantity, '0.000', 3));
+    }
+
     private function stockQuantity(int $ingredientId): string
     {
-        return StockMovement::query()->where('ingredient_id', $ingredientId)->get(['quantity'])->reduce(fn (string $sum, StockMovement $movement): string => bcadd($sum, $movement->quantity, 3), '0.000');
+        return bcadd((string) StockMovement::query()->where('ingredient_id', $ingredientId)->sum('quantity'), '0.000', 3);
     }
 
     private function requireDraft(InventoryDocumentStatus $status, string $label): void
