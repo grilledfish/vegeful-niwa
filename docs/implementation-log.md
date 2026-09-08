@@ -315,3 +315,17 @@
 - Tests: `SystemHardeningTest` 2 testsを追加し、cleanup対象と強いAPI権限を確認した。Ticket 023関連の`SystemHardeningTest`、`IdempotencyTest`、`ConfirmedTransactionReversalTest`、`OperationalHardeningTest`、`DailyOperationsTest`を重点実行した。SQLite / PostgreSQLとも全258 tests / 1335 assertionsが成功した。
 - PostgreSQL / SQLite / quality: PostgreSQLは`migrate:fresh --seed`後、SQLiteは既存テストDBで全テストを実行し、両DBとも成功した。`pint --test`は257 filesで成功、`npm run build`はVite build成功、`git diff --check`も成功した。性能の本格負荷試験、分散lock、Queue、APMはTicket 024以降へ引き継ぐ。
 - 未決事項: 本番負荷試験、バックアップ・restore、監視、運用手順、flakyでない実負荷同時実行試験はTicket 024へ引き継ぐ。
+
+## 2026-09-08 — Ticket 024: MVP 1.0 release readiness
+
+- Production configuration: 既存Docker ComposeのNginx、Laravel PHP-FPM、Vue、PostgreSQL 16構成を正式構成として確認した。`/up` health endpoint、Sanctum stateful API、secure cookie設定、Nginxの公開rootを確認し、`.env`、`storage`、`vendor`拒否を追加した。composeのPostgreSQL passwordは環境変数で上書き可能にした。
+- Environment / Seeder: `.env.example`を本番向けに整理し、`APP_ENV=production`、`APP_DEBUG=false`、PostgreSQL、HTTPS、Sanctum、SESSION、Idempotency retentionを記載した。AdminUserSeederがlocal環境限定であることを確認し、productionでテストユーザー・初期password・Factoryデータを作成しない導入手順を追加した。
+- Migration: 既存migrationは変更せず、空のテスト用PostgreSQL DBに対して`php artisan migrate --force`を実行し、Ticket 001〜023の全migrationが成功した。新規migrationは追加していない。
+- Backup / restore: `scripts/backup-postgres.sh`を追加し、`pg_dump -Fc`でtimestamp付きdumpを`backups/`（Git除外）へ作成した。`scripts/restore-postgres.sh`で別の`vegeful_restore_test` DBへrestoreした。比較用一時データでusers、products、ingredients、suppliers、purchases、receipts、sales、stock_movements、sale_item_costs、audit_logs、idempotency_keysの件数が一致した。
+- Restore integrity: source / restore DBともstock_movements 2件、数量合計`8.000`、売上`600.00`、原価`200.00`、粗利`400.00`で一致した。テスト用データ、restore DB、検証用dumpは検証後に削除した。運用時のdumpはGit管理外の機密保存先へ置く。
+- Documentation: `docs/deployment.md`、`docs/operations.md`、`docs/troubleshooting.md`、`docs/release-checklist.md`を追加した。初期ADMIN、migration、cache、日次cleanup、店舗日次業務、409/500、backup/restore、rollback方針を記載した。ADR-030を追加した。
+- Acceptance: `MvpAcceptanceTest`を追加し、Purchase→Receipt（検品ロス）→Sale→SaleItemCost→StockMovement→Daily Operationsのrelease smokeと`/up` / USER boundaryを検証した。SQLite / PostgreSQLとも2 tests / 22 assertions成功。
+- Regression: Ticket 001〜023を含む全テストはSQLite / PostgreSQLとも258 tests / 1335 assertions成功。Ticket 024専用Acceptanceを加えた最終回帰はSQLite / PostgreSQLとも260 tests / 1357 assertions成功。
+- Quality: `docker compose up -d`、空DBへの本番migration、PostgreSQL全テスト、SQLite全テスト、Pint、npm build、`git diff --check`を実行した。Pintは257 filesで成功、Vite production build成功、diff check成功。
+- Release decision: 在庫破壊、原価破壊、粗利破壊、二重処理、取消不整合、権限漏れ、監査不能、秘密情報漏洩、backup不能、restore不能の重大既知不具合は0件。`MVP 1.0 RELEASE READY`と判定する。
+- 未決事項: 日次締め、部分取消、取消の取消、高度な遡及原価再計算、負在庫承認workflow、店舗別集計、Redis / 分散lock / APM、本格負荷試験はMVP 1.1以降へ引き継ぐ。

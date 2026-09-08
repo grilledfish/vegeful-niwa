@@ -391,3 +391,12 @@
 - APIの認証・認可・validation・状態競合の既存status（401 / 403 / 404 / 409 / 422）を維持し、未処理のAPI例外による500では内部stack trace、SQL、絶対パス、秘密値を返さず安全な一般メッセージを返す。CSRFを無効化しない。
 - 主要集計と在庫判定は全件Eloquentロードを避けてDB集約を使う。金額・数量・原価はBCMathとdecimal文字列を正本とし、Vueの表示整形以外でJavaScript/PHP float計算を行わない。SaleItemCost等のsnapshotとStockMovement台帳は後から書き換えない。
 - 本Ticketでは本格負荷試験、分散lock、Queue、集計cache、監視基盤は追加しない。PostgreSQLとSQLiteの機能回帰、固定クエリ構造の確認をMVPの性能確認とし、本番負荷試験はTicket 024以降へ引き継ぐ。
+
+## ADR-030 Ticket 024: MVP 1.0本番構成・backup/restore・release基準
+
+- Production DBはPostgreSQL 16とする。SQLiteは自動テスト互換用途とし、本番運用では使用しない。正式構成はDocker Compose上のNginx、Laravel PHP-FPM、Vue production assets、PostgreSQLである。
+- 本番環境は`APP_ENV=production`、`APP_DEBUG=false`、設定済み`APP_KEY`、HTTPS、`SESSION_SECURE_COOKIE=true`、環境に応じた`SANCTUM_STATEFUL_DOMAINS`を必須とする。secretは`.env`またはsecret管理機構で保持し、Git・docsへ保存しない。
+- 本番schema更新は空DBまたは既存DBに対する`php artisan migrate --force`を使用し、`migrate:fresh`と安易な`migrate:rollback`は使用しない。既存業務データ保持を優先し、修正はforward migrationとbackupで行う。
+- PostgreSQL backupは`pg_dump -Fc`のtimestamp付きdumpを1日1回取得し、repository外の機密保存先で世代管理する。restoreは本番DBへ直接実行せず、別DBで検証後に主要テーブル件数、`SUM(stock_movements.quantity)`、売上・原価・粗利を比較する。
+- `idempotency:cleanup`は30日retentionに従い1日1回実行する。Laravel Scheduler基盤は追加せず、既存cronまたは運用ジョブから明示的に起動する。
+- MVP 1.0 Release Readyは、PostgreSQL migration、backup/restore、Acceptance Test、全回帰テスト、Pint、Vue build、diff check、重大既知不具合0、導入・運用・障害対応手順の全項目がPASSした場合だけ宣言する。
