@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Enums\AuditAction;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\AdjustMovingAverageCostRequest;
 use App\Http\Requests\StoreIngredientRequest;
 use App\Http\Requests\UpdateIngredientRequest;
 use App\Http\Resources\IngredientResource;
@@ -55,5 +56,29 @@ class IngredientController extends Controller
         });
 
         return new IngredientResource($ingredient->refresh());
+    }
+
+    public function adjustMovingAverageCost(AdjustMovingAverageCostRequest $request, Ingredient $ingredient): IngredientResource
+    {
+        Gate::authorize('adjustMovingAverageCost', $ingredient);
+
+        return new IngredientResource(DB::transaction(function () use ($request, $ingredient): Ingredient {
+            $locked = Ingredient::query()->lockForUpdate()->findOrFail($ingredient->id);
+            $oldCost = (string) $locked->moving_avg_cost;
+            $newCost = (string) $request->validated('new_cost');
+            $reason = $request->validated('reason');
+            $locked->update(['moving_avg_cost' => $newCost]);
+            app(AuditLogService::class)->record(
+                AuditAction::Adjust,
+                'INGREDIENT',
+                $locked->id,
+                ['ingredient_id' => $locked->id, 'moving_avg_cost' => $oldCost],
+                ['ingredient_id' => $locked->id, 'moving_avg_cost' => (string) $locked->refresh()->moving_avg_cost],
+                ['reason' => $reason],
+                $request->user(),
+            );
+
+            return $locked;
+        }));
     }
 }

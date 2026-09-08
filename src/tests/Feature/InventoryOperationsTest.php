@@ -246,7 +246,7 @@ class InventoryOperationsTest extends TestCase
 
     public function test_positive_and_negative_adjustments_create_movements_and_change_inventory(): void
     {
-        $user = $this->user('OWNER');
+        $user = $this->user('ADMIN');
         $ingredient = Ingredient::factory()->create();
         foreach ([['5.000', '初期在庫補正'], ['-1.250', '破損訂正']] as [$quantity, $reason]) {
             $this->actingAs($user)->postJson('/api/inventory-adjustments', ['ingredient_id' => $ingredient->id, 'quantity' => $quantity, 'business_date' => '2026-09-04', 'occurred_at' => '2026-09-04T12:00:00+09:00', 'reason' => $reason])->assertCreated()->assertJsonPath('data.quantity', $quantity);

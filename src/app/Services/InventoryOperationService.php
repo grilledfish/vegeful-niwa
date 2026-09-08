@@ -121,10 +121,15 @@ class InventoryOperationService
             $ingredient = Ingredient::query()->whereKey($locked->ingredient_id)->lockForUpdate()->firstOrFail();
             $confirmedUnitCost = $ingredient->moving_avg_cost;
             $confirmedCost = $this->round2(bcmul($locked->quantity, $confirmedUnitCost, 6));
+            $beforeQuantity = $this->stockQuantity($ingredient->id);
+            $afterQuantity = bcsub($beforeQuantity, (string) $locked->quantity, 3);
             $locked->update(['unit_cost' => $confirmedUnitCost, 'cost' => $confirmedCost]);
             $this->movement($ingredient, StockMovementType::Waste, bcsub('0.000', $locked->quantity, 3), 'WASTE', $locked->id, $locked->wasted_at, $locked->business_date, $locked->reason_code.($locked->reason_text ? ': '.$locked->reason_text : ''), $user);
             $locked->update(['status' => InventoryDocumentStatus::Confirmed, 'confirmed_by' => $user->id, 'confirmed_at' => now()]);
-            app(AuditLogService::class)->record(AuditAction::Confirm, 'WASTE', $locked->id, $before, $this->wasteAuditValues($locked), [], $user);
+            $negativeStock = bccomp($afterQuantity, '0.000', 3) < 0 && (bccomp($beforeQuantity, '0.000', 3) >= 0 || bccomp($afterQuantity, $beforeQuantity, 3) < 0)
+                ? ['ingredient_id' => $ingredient->id, 'before_quantity' => $beforeQuantity, 'movement_quantity' => bcsub('0.000', (string) $locked->quantity, 3), 'after_quantity' => $afterQuantity, 'reason' => $locked->reason_code.($locked->reason_text ? ': '.$locked->reason_text : ''), 'source_type' => 'WASTE', 'source_id' => $locked->id]
+                : null;
+            app(AuditLogService::class)->record(AuditAction::Confirm, 'WASTE', $locked->id, $before, $this->wasteAuditValues($locked), $negativeStock ? ['negative_stock' => $negativeStock] : [], $user);
 
             return $locked->load($this->wasteRelations());
         });
@@ -165,9 +170,14 @@ class InventoryOperationService
     {
         return DB::transaction(function () use ($data, $user): InventoryAdjustment {
             $ingredient = Ingredient::query()->whereKey($data['ingredient_id'])->lockForUpdate()->firstOrFail();
+            $beforeQuantity = $this->stockQuantity($ingredient->id);
+            $afterQuantity = bcadd($beforeQuantity, (string) $data['quantity'], 3);
             $adjustment = InventoryAdjustment::query()->create([...Arr::only($data, ['ingredient_id', 'quantity', 'business_date', 'occurred_at', 'reason', 'remarks']), 'adjustment_no' => $this->number('AD'), 'created_by' => $user->id, 'confirmed_by' => $user->id, 'confirmed_at' => now()]);
             $this->movement($ingredient, StockMovementType::Adjustment, $adjustment->quantity, 'INVENTORY_ADJUSTMENT', $adjustment->id, $adjustment->occurred_at, $adjustment->business_date, $adjustment->reason, $user);
-            app(AuditLogService::class)->record(AuditAction::Adjust, 'INVENTORY_ADJUSTMENT', $adjustment->id, [], ['ingredient_id' => $adjustment->ingredient_id, 'quantity' => (string) $adjustment->quantity, 'reason' => $adjustment->reason, 'business_date' => $adjustment->business_date?->format('Y-m-d')], [], $user);
+            $negativeStock = bccomp($afterQuantity, '0.000', 3) < 0 && (bccomp($beforeQuantity, '0.000', 3) >= 0 || bccomp($afterQuantity, $beforeQuantity, 3) < 0)
+                ? ['ingredient_id' => $ingredient->id, 'before_quantity' => $beforeQuantity, 'movement_quantity' => (string) $adjustment->quantity, 'after_quantity' => $afterQuantity, 'reason' => $adjustment->reason, 'source_type' => 'INVENTORY_ADJUSTMENT', 'source_id' => $adjustment->id]
+                : null;
+            app(AuditLogService::class)->record(AuditAction::Adjust, 'INVENTORY_ADJUSTMENT', $adjustment->id, [], ['ingredient_id' => $adjustment->ingredient_id, 'quantity' => (string) $adjustment->quantity, 'reason' => $adjustment->reason, 'business_date' => $adjustment->business_date?->format('Y-m-d')], $negativeStock ? ['negative_stock' => $negativeStock] : [], $user);
 
             return $adjustment->load(['ingredient', 'createdBy', 'confirmedBy']);
         });

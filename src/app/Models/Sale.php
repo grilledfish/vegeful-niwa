@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['sold_at', 'status', 'note', 'created_by', 'confirmed_at', 'confirmed_by', 'cancelled_by', 'cancelled_at', 'cancellation_reason'])]
+#[Fillable(['sold_at', 'status', 'note', 'negative_stock_reason', 'created_by', 'confirmed_at', 'confirmed_by', 'cancelled_by', 'cancelled_at', 'cancellation_reason'])]
 class Sale extends Model
 {
     /** @use HasFactory<SaleFactory> */

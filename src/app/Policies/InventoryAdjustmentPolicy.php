@@ -19,7 +19,7 @@ class InventoryAdjustmentPolicy
 
     public function create(User $user): bool
     {
-        return $user->hasAnyRole(['ADMIN', 'OWNER']);
+        return $user->hasRole('ADMIN');
     }
 
     public function reverse(User $user, InventoryAdjustment $adjustment): bool

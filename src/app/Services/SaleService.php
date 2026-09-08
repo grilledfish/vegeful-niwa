@@ -15,6 +15,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class SaleService
 {
@@ -23,7 +24,7 @@ class SaleService
     public function createSale(array $data, User $user): Sale
     {
         return DB::transaction(function () use ($data, $user): Sale {
-            $sale = Sale::query()->create([...Arr::only($data, ['sold_at', 'note']), 'status' => SaleStatus::Draft, 'created_by' => $user->id]);
+            $sale = Sale::query()->create([...Arr::only($data, ['sold_at', 'note', 'negative_stock_reason']), 'status' => SaleStatus::Draft, 'created_by' => $user->id]);
             app(AuditLogService::class)->record(AuditAction::Create, 'SALE', $sale->id, [], $sale->only(['status', 'sold_at', 'note']), [], $user);
 
             return $this->load($sale);
@@ -34,8 +35,8 @@ class SaleService
     {
         return DB::transaction(function () use ($sale, $data): Sale {
             $locked = $this->lockedDraft($sale);
-            $before = $locked->only(['status', 'sold_at', 'note']);
-            $locked->update(Arr::only($data, ['sold_at', 'note']));
+            $before = $locked->only(['status', 'sold_at', 'note', 'negative_stock_reason']);
+            $locked->update(Arr::only($data, ['sold_at', 'note', 'negative_stock_reason']));
             app(AuditLogService::class)->record(AuditAction::Update, 'SALE', $locked->id, $before, $locked->refresh()->only(array_keys($before)));
 
             return $this->load($locked->refresh());
@@ -47,6 +48,9 @@ class SaleService
         return DB::transaction(function () use ($sale, $data): SaleItem {
             $locked = $this->lockedDraft($sale);
             $product = Product::query()->with('standardRecipe.activeVersion')->findOrFail($data['product_id']);
+            if (! $product->active) {
+                throw ValidationException::withMessages(['product_id' => '無効な商品は新規販売に使用できません。']);
+            }
             $version = $this->resolveRecipeVersion($product);
 
             $item = $locked->items()->create([
@@ -73,6 +77,9 @@ class SaleService
             $updates = Arr::only($data, ['quantity', 'sort_order']);
             if ((int) $productId !== $locked->product_id) {
                 $product = Product::query()->with('standardRecipe.activeVersion')->findOrFail($productId);
+                if (! $product->active) {
+                    throw ValidationException::withMessages(['product_id' => '無効な商品は新規販売に使用できません。']);
+                }
                 $updates += ['product_id' => $product->id, 'recipe_version_id' => $this->resolveRecipeVersion($product)?->id, 'unit_price' => $product->selling_price];
             }
             $unitPrice = $updates['unit_price'] ?? $locked->unit_price;
@@ -105,9 +112,9 @@ class SaleService
             if ($items->isEmpty()) {
                 throw new SaleStateException('販売確定には1件以上の明細が必要です。');
             }
-            $this->inventoryService->fulfill($locked, $items, $user);
+            $negativeStockEvents = $this->inventoryService->fulfill($locked, $items, $user);
             $locked->update(['status' => SaleStatus::Confirmed, 'confirmed_at' => now(), 'confirmed_by' => $user->id]);
-            app(AuditLogService::class)->record(AuditAction::Confirm, 'SALE', $locked->id, ['status' => SaleStatus::Draft->value], ['status' => SaleStatus::Confirmed->value, 'items' => $items->map(fn ($item) => $item->only(['product_id', 'quantity', 'unit_price', 'amount']))->all()], [], $user);
+            app(AuditLogService::class)->record(AuditAction::Confirm, 'SALE', $locked->id, ['status' => SaleStatus::Draft->value], ['status' => SaleStatus::Confirmed->value, 'items' => $items->map(fn ($item) => $item->only(['product_id', 'quantity', 'unit_price', 'amount']))->all()], ['negative_stock' => $negativeStockEvents], $user);
 
             return $this->load($locked->refresh());
         });

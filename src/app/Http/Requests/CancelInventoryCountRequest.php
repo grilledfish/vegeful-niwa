@@ -13,6 +13,6 @@ class CancelInventoryCountRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['reason' => ['nullable', 'string', 'max:2000']];
+        return ['reason' => ['required', 'string', 'min:1', 'max:2000']];
     }
 }

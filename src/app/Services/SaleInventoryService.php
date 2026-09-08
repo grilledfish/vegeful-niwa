@@ -9,14 +9,37 @@ use App\Models\SaleItem;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 class SaleInventoryService
 {
-    public function fulfill(Sale $sale, Collection $saleItems, User $user): void
+    public function fulfill(Sale $sale, Collection $saleItems, User $user): array
     {
         $usage = $this->expandRecipeUsage($saleItems);
-        $ingredientIds = $this->aggregateIngredientUsage($usage)->keys()->sort()->values();
+        $aggregatedUsage = $this->aggregateIngredientUsage($usage);
+        $ingredientIds = $aggregatedUsage->keys()->sort()->values();
         $ingredients = $this->lockIngredients($ingredientIds);
+        $negativeStockEvents = [];
+
+        foreach ($aggregatedUsage as $ingredientId => $quantity) {
+            $before = $this->stockQuantity((int) $ingredientId);
+            $after = bcsub($before, $quantity, 3);
+            if (bccomp($after, '0.000', 3) < 0 && (bccomp($before, '0.000', 3) >= 0 || bccomp($after, $before, 3) < 0)) {
+                $reason = trim((string) $sale->negative_stock_reason);
+                if ($reason === '') {
+                    throw ValidationException::withMessages(['negative_stock_reason' => '負在庫になる販売には理由が必要です。']);
+                }
+                $negativeStockEvents[] = [
+                    'ingredient_id' => (int) $ingredientId,
+                    'before_quantity' => $before,
+                    'movement_quantity' => bcsub('0.000', $quantity, 3),
+                    'after_quantity' => $after,
+                    'reason' => $reason,
+                    'source_type' => 'SALE',
+                    'source_id' => $sale->id,
+                ];
+            }
+        }
 
         foreach ($usage as $row) {
             $ingredient = $ingredients->get($row['ingredient_id']);
@@ -37,11 +60,13 @@ class SaleInventoryService
                 'reference_id' => $row['sale_item']->id,
                 'occurred_at' => $sale->sold_at,
                 'business_date' => $sale->sold_at->copy()->setTimezone('Asia/Tokyo')->toDateString(),
-                'reason' => "販売 #{$sale->id} 明細 #{$row['sale_item']->id}",
+                'reason' => "販売 #{$sale->id} 明細 #{$row['sale_item']->id}".($sale->negative_stock_reason ? ' / 負在庫: '.$sale->negative_stock_reason : ''),
                 'created_by' => $user->id,
                 'created_at' => now(),
             ]);
         }
+
+        return $negativeStockEvents;
     }
 
     public function expandRecipeUsage(Collection $saleItems): Collection
@@ -77,6 +102,14 @@ class SaleInventoryService
         }
 
         return Ingredient::query()->whereIn('id', $ingredientIds)->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+    }
+
+    private function stockQuantity(int $ingredientId): string
+    {
+        return StockMovement::query()->where('ingredient_id', $ingredientId)->get(['quantity'])->reduce(
+            fn (string $sum, StockMovement $movement): string => bcadd($sum, $movement->quantity, 3),
+            '0.000',
+        );
     }
 
     private function roundQuantity(string $value): string

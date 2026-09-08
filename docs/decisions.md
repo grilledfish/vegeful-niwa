@@ -359,3 +359,17 @@
 - Receiptは後続movementがある場合、または取消で負在庫になる場合は拒否する。Receipt確定時に保存した`previous_unit_cost`を使い、後続movementがない単純ケースだけ移動平均原価を復元する。
 - 検品ロスには逆movementを作成しない。Purchaseの受入実績・発注残はCANCELLED Receiptを除外して再評価する。
 - 訂正は確定データの直接編集ではなく、取消後に正しい取引を新規登録する。
+
+## ADR-027 Ticket 021: MVP正式ロール権限と業務運用ルール
+
+- 状態: 採用
+- 決定日: 2026-09-08
+- ロールはADMIN、OWNER、BUYER、INPUT、REVIEWER、USERの6種類を維持する。APIの認可をPolicy / Gateの正本とし、Vueは同じ操作可否に合わせる。USERは管理業務APIを利用できない。
+- 権限Matrixの要約: マスタ参照はADMIN / OWNER / BUYER / INPUT / REVIEWER、商品登録・更新はADMIN / OWNER / INPUT、原材料・仕入先登録・更新はADMIN / OWNER / BUYER（原材料更新のみINPUTも可）。PurchaseはADMIN / OWNER / BUYERが確定・取消、BUYER / INPUTが入力、ReceiptはADMIN / BUYER / INPUTが入力・確定、確定取消はADMIN / OWNER / BUYER、SaleはADMIN / OWNER / INPUTが入力、ADMIN / OWNERが確定・取消、棚卸・廃棄入力はADMIN / BUYER / INPUT、在庫調整の新規実行はADMINのみ、監査ログはADMIN / OWNER、Dashboard・分析は既存Policyの管理・確認ロールに限る。
+- 確定済みデータの通常PUT/PATCH、CANCELLEDからの復活、二重確定、二重取消を許可しない。訂正はTicket 020の逆movement手続きで行う。
+- Product / Ingredient / Supplierは論理無効化とし、新規取引の選択は有効データに限定する。過去取引・在庫・Recipeは外部キーと保存済みsnapshotを通じて無効化後も参照可能とする。
+- Ingredientのmoving_avg_costは通常更新APIでは変更できない。ADMIN専用の`POST /api/ingredients/{ingredient}/adjust-moving-average-cost`だけが`new_cost`（小数第4位、負数不可）と必須`reason`で訂正できる。訂正は数量・StockMovement・SaleItemCostを変更せずAuditLogへ記録する。
+- MVPは負在庫を許可する。Sale、Waste、InventoryAdjustmentで新規負在庫または負在庫悪化が発生する場合、理由を必須とし、before / movement / after、reason、source type / idを既存AuditLogへ記録する。
+- Receipt、Sale、Waste、InventoryCount、InventoryAdjustmentの確定後取消は理由必須の逆movement方式とし、元データ・元movement・SaleItemCost snapshotを保持する。Draft取消の既存互換仕様は維持する。
+- 確定系APIは既存Idempotency-Key、transaction、lockForUpdate、DB一意制約を正本とし、再送で在庫、原価、検品ロス、監査を重複作成しない。
+- 未決事項: 取消の取消、部分取消、後続movementを含む遡及原価再計算、負在庫の承認閾値・通知は後続Ticketで検討する。

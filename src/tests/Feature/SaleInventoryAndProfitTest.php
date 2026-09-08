@@ -55,7 +55,7 @@ class SaleInventoryAndProfitTest extends TestCase
 
     private function draftSale(User $user, array $items): Sale
     {
-        $sale = Sale::factory()->create(['status' => SaleStatus::Draft, 'sold_at' => '2026-09-05 03:00:00', 'created_by' => $user->id]);
+        $sale = Sale::factory()->create(['status' => SaleStatus::Draft, 'sold_at' => '2026-09-05 03:00:00', 'created_by' => $user->id, 'negative_stock_reason' => 'テスト販売理由']);
         foreach ($items as [$product, $version, $quantity]) {
             SaleItem::factory()->create([
                 'sale_id' => $sale->id,
@@ -193,6 +193,7 @@ class SaleInventoryAndProfitTest extends TestCase
         $ingredient = Ingredient::factory()->create();
         [$product, , $version] = $this->recipeProduct($user, [[$ingredient, '1.000']]);
         $sale = $this->draftSale($user, [[$product, $version, '1.000']]);
+        $sale->update(['negative_stock_reason' => '入荷前の緊急販売']);
         $this->actingAs($user)->postJson("/api/sales/{$sale->id}/confirm")->assertOk();
         $this->actingAs($user)->postJson("/api/sales/{$sale->id}/confirm")->assertConflict();
         $this->assertDatabaseCount('stock_movements', 1);

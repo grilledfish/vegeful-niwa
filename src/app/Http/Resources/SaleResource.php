@@ -20,7 +20,7 @@ class SaleResource extends JsonResource
         $grossProfit = $total !== null && $totalCost !== null ? bcsub($total, $totalCost, 2) : null;
 
         return [
-            'id' => $this->id, 'sold_at' => $this->sold_at->toISOString(), 'status' => $this->status->value, 'note' => $this->note,
+            'id' => $this->id, 'sold_at' => $this->sold_at->toISOString(), 'status' => $this->status->value, 'note' => $this->note, 'negative_stock_reason' => $this->negative_stock_reason,
             'item_count' => $this->relationLoaded('items') ? $this->items->count() : null, 'total_amount' => $total,
             'total_cost' => $totalCost, 'gross_profit' => $grossProfit,
             'gross_margin_percent' => $grossProfit === null ? null : $this->grossMargin($grossProfit, $total),

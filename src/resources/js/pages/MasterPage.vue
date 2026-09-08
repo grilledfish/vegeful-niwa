@@ -17,6 +17,7 @@ const filters = reactive({ code: '', name: '', active: '1', sort: props.definiti
 const form = reactive({ ...props.definition.defaults });
 const canCreate = computed(() => hasAnyRole(props.user, props.definition.createRoles));
 const canUpdate = computed(() => hasAnyRole(props.user, props.definition.updateRoles));
+const canAdjustMovingAverageCost = computed(() => props.definition.endpoint === '/api/ingredients' && hasAnyRole(props.user, ['ADMIN']));
 
 function resetForm(row = null) {
     Object.keys(form).forEach((key) => { form[key] = row?.[key] ?? props.definition.defaults[key]; });
@@ -73,6 +74,18 @@ async function toggleActive(row) {
     catch (error) { generalError.value = friendlyError(error); loading.value = false; }
 }
 
+async function adjustMovingAverageCost(row) {
+    const newCost = window.prompt('新しい移動平均原価（小数4桁まで）', row.moving_avg_cost);
+    if (newCost === null) return;
+    const reason = window.prompt('訂正理由（必須）', '');
+    if (reason === null || !reason.trim()) return;
+    loading.value = true; generalError.value = '';
+    try {
+        await apiClient.post(`${props.definition.endpoint}/${row.id}/adjust-moving-average-cost`, { new_cost: newCost, reason: reason.trim() });
+        message.value = '移動平均原価を訂正しました。'; await load(filters.page);
+    } catch (error) { generalError.value = friendlyError(error); } finally { loading.value = false; }
+}
+
 watch(() => props.definition, () => { Object.assign(filters, { code: '', name: '', active: '1', sort: props.definition.code, direction: 'asc', page: 1 }); mode.value = 'list'; loadProductRecipes(); load(); });
 onMounted(async () => { await loadProductRecipes(); await load(); });
 </script>
@@ -103,7 +116,7 @@ onMounted(async () => { await loadProductRecipes(); await load(); });
                             <span v-if="field[2] === 'boolean'" :class="['state-badge', row[field[0]] ? 'is-active' : 'is-inactive']">{{ row[field[0]] ? '有効' : '無効' }}</span>
                             <span v-else>{{ displayValue(row, field) }}</span>
                         </td>
-                        <td data-label="操作"><div class="row-actions"><button v-if="canUpdate" type="button" @click="openEdit(row)">編集</button><button v-if="canUpdate" type="button" @click="toggleActive(row)">{{ row.active ? '無効化' : '有効化' }}</button></div></td>
+                        <td data-label="操作"><div class="row-actions"><button v-if="canUpdate" type="button" @click="openEdit(row)">編集</button><button v-if="canUpdate" type="button" @click="toggleActive(row)">{{ row.active ? '無効化' : '有効化' }}</button><button v-if="canAdjustMovingAverageCost" type="button" @click="adjustMovingAverageCost(row)">原価訂正</button></div></td>
                     </tr><tr v-if="!loading && rows.length === 0"><td :colspan="definition.fields.length + 1">該当するデータはありません。</td></tr></tbody>
                 </table>
             </div>

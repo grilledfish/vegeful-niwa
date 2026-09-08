@@ -276,3 +276,16 @@
 - 追加テストはReceiptの単純取消、検品ロス取消、冪等再送、後続movement拒否、理由・権限検証を含む。既存確定処理の回帰テストも実行した。
 - migrationのSQLite既存CHECK制約は新規migration内でテーブル再構築し、PostgreSQL/SQLiteのmovement種別を同期した。業務ロジックではRaw SQLを使用していない。
 - 未決事項: 後続取引を含む遡及的な移動平均原価再計算、部分取消、取消の取消は後続Ticketへ引き継ぐ。
+
+## 2026-09-08 — Ticket 021: 業務運用仕上げ・権限・例外処理
+
+- 調査: 既存Policy、Enum、Service、Form Request、API route、Vue業務画面、AuditLog / Idempotency、Ticket 020逆movementを横断点検した。`src/.claude/`は既存未追跡のため変更していない。
+- Policy / 権限Matrix: InventoryAdjustment新規実行をADMIN専用へ変更し、moving_avg_cost訂正をADMIN専用Policyへ追加した。既存の6ロールと主要業務の既存権限を維持し、Vueの在庫調整ボタンもADMINへ一致させた。
+- 状態遷移: 既存ServiceのDRAFT限定更新、確定済み・CANCELLEDの再操作拒否、Ticket 020逆movement、Ticket 019冪等性を維持した。棚卸Draft取消理由を必須化した。
+- inactive master: Purchase / Receipt既存のactive validationを確認し、Saleの商品、棚卸・廃棄・在庫調整の原材料を新規操作時にactive限定へ整理した。過去データは既存FK・snapshot参照を維持する。
+- moving_avg_cost: Ingredient通常更新Requestからmoving_avg_costを除外した。ADMIN専用訂正Actionを追加し、decimal第4位、reason必須、数量0のStockMovement非作成、AuditLog記録を実装した。
+- 負在庫: Saleへ`negative_stock_reason`を追加し、確定前在庫と確定後在庫をBCMathで比較して、負在庫化・悪化時に理由を必須化した。Sale / Waste / InventoryAdjustmentのAuditLogへbefore・movement・after・reason・sourceを記録する。SaleItemCost snapshotは訂正後も不変とした。
+- Vue: 原価訂正導線をADMINだけに表示し、販売画面へ負在庫理由入力と送信中disabledを追加し、在庫調整UIの権限表示・棚卸取消理由表示を更新した。
+- Tests: `OperationalHardeningTest`を追加し、権限、通常原価更新拒否、ADMIN訂正、原価訂正Audit、StockMovement非作成、負在庫理由、負在庫Audit、再送、SaleItemCost snapshot不変を検証する。既存の負在庫テストは新正式仕様の理由入力へ更新した。
+- PostgreSQL / SQLite / quality: PostgreSQLは`migrate:fresh --seed`後、専用`OperationalHardeningTest` 4 tests / 26 assertions、全253 tests / 1301 assertionsが成功した。SQLiteも専用4 tests / 26 assertions、全253 tests / 1301 assertionsが成功した。`pint --test`は249 filesで成功、`npm run build`と`git diff --check`も成功した。
+- 未決事項: 取消の取消、部分取消、後続movementを含む遡及原価再計算、負在庫の承認閾値・通知は実装していない。

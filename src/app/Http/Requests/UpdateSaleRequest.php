@@ -13,6 +13,6 @@ class UpdateSaleRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['sold_at' => ['sometimes', 'required', 'date'], 'note' => ['sometimes', 'nullable', 'string', 'max:2000'], 'status' => ['prohibited'], 'confirmed_at' => ['prohibited'], 'confirmed_by' => ['prohibited']];
+        return ['sold_at' => ['sometimes', 'required', 'date'], 'note' => ['sometimes', 'nullable', 'string', 'max:2000'], 'negative_stock_reason' => ['sometimes', 'nullable', 'string', 'max:1000'], 'status' => ['prohibited'], 'confirmed_at' => ['prohibited'], 'confirmed_by' => ['prohibited']];
     }
 }

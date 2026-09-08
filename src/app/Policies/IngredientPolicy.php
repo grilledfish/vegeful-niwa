@@ -26,4 +26,9 @@ class IngredientPolicy
     {
         return $user->hasAnyRole(['ADMIN', 'OWNER', 'BUYER', 'INPUT']);
     }
+
+    public function adjustMovingAverageCost(User $user, Ingredient $ingredient): bool
+    {
+        return $user->hasRole('ADMIN');
+    }
 }
