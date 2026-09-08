@@ -373,3 +373,12 @@
 - Receipt、Sale、Waste、InventoryCount、InventoryAdjustmentの確定後取消は理由必須の逆movement方式とし、元データ・元movement・SaleItemCost snapshotを保持する。Draft取消の既存互換仕様は維持する。
 - 確定系APIは既存Idempotency-Key、transaction、lockForUpdate、DB一意制約を正本とし、再送で在庫、原価、検品ロス、監査を重複作成しない。
 - 未決事項: 取消の取消、部分取消、後続movementを含む遡及原価再計算、負在庫の承認閾値・通知は後続Ticketで検討する。
+## ADR-028 Ticket 022: business_dateと日次運用
+
+- 状態: 採用
+- 決定日: 2026-09-08
+- MVPの`business_date`はAsia/Tokyoの暦日（00:00:00以上、翌日00:00:00未満）とする。複雑な営業締め時刻は追加しない。
+- 日次運用APIは既存の`DashboardService`（CONFIRMED Sale、SaleItemCost snapshot）、`InventoryDashboardService`（StockMovement合計と在庫状態）を正本として再利用する。入荷額はCONFIRMED Receiptの実受入数量、廃棄額は確定Wasteの保存済みcostを集計する。
+- 日次運用は日付別のKPI、在庫警告、DRAFTの未処理件数と業務画面への導線だけを提供する。永続的な日次締めstatus、締め後編集禁止、締め解除は追加しない。
+- 粗利を含むため、日次運用の権限は既存DashboardPolicy（ADMIN / OWNER / REVIEWER）に合わせる。既存のINPUT / BUYER向け在庫・仕入分析権限は変更しない。
+- 未決事項: 未処理一覧のstatus別深いリンク、営業日締め、日次集計のキャッシュ、店舗別集計は後続Ticketで検討する。

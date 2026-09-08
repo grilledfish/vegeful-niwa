@@ -289,3 +289,14 @@
 - Tests: `OperationalHardeningTest`を追加し、権限、通常原価更新拒否、ADMIN訂正、原価訂正Audit、StockMovement非作成、負在庫理由、負在庫Audit、再送、SaleItemCost snapshot不変を検証する。既存の負在庫テストは新正式仕様の理由入力へ更新した。
 - PostgreSQL / SQLite / quality: PostgreSQLは`migrate:fresh --seed`後、専用`OperationalHardeningTest` 4 tests / 26 assertions、全253 tests / 1301 assertionsが成功した。SQLiteも専用4 tests / 26 assertions、全253 tests / 1301 assertionsが成功した。`pint --test`は249 filesで成功、`npm run build`と`git diff --check`も成功した。
 - 未決事項: 取消の取消、部分取消、後続movementを含む遡及原価再計算、負在庫の承認閾値・通知は実装していない。
+
+## 2026-09-08 — Ticket 022: 店舗業務E2E・日次運用
+
+- Daily Operations: `GET /api/dashboard/daily-operations?business_date=YYYY-MM-DD`と`DailyOperationsService`を追加した。指定なしはAsia/Tokyoの当日とし、日付形式をValidationする。
+- KPI: 売上・原価・粗利・粗利率は既存`DashboardService`、在庫警告は既存`InventoryDashboardService`を再利用した。発注額は正式発注済みPurchase、実入荷額は確定Receiptの実受入数量、廃棄額は確定Wasteの保存済みcostを集計する。
+- 未処理 / UI: Purchase、Receipt、Sale、Waste、InventoryCountのDRAFT件数を業務日単位で返し、日次運用画面から既存業務画面へ移動できる導線を追加した。日次締めstatusや締め後編集禁止は追加していない。
+- 権限: 粗利情報を含むため既存DashboardPolicyを再利用し、ADMIN / OWNER / REVIEWERのみ日次運用を閲覧可能とした。Controllerでrole文字列判定は追加していない。
+- business_date: JSTの00:00以上、翌日00:00未満を1日とし、SaleのtimestampはUTC半開区間へ変換して集計する。未来日はデータ0件として扱う。
+- E2E / 回帰: 既存のPurchaseOrdering、InspectionLoss、ReceiptConfirmation、SaleInventoryAndProfit、InventoryOperations、ConfirmedTransactionReversal、OperationalHardeningテストを日次サマリーと合わせて回帰した。`DailyOperationsTest`は3 tests / 26 assertionsで、KPI、DRAFT、CANCELLED除外、JST境界、権限、0件安全性を検証した。SQLite / PostgreSQLの全テストは各256 tests / 1327 assertionsで成功した。
+- 品質: `pint --test`は254 filesで成功、`npm run build`、`git diff --check`も成功した。PostgreSQLは`migrate:fresh --seed`後に全テストを実行した。Ticket 022では新規migrationを追加していない。
+- 未決事項: 日次締め、status別の詳細フィルタを保持した深いリンク、集計キャッシュ、店舗別集計はTicket 023以降へ引き継ぐ。

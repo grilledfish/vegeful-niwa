@@ -11,6 +11,7 @@ import InventoryOperationsPage from './pages/InventoryOperationsPage.vue';
 import RecipePage from './pages/RecipePage.vue';
 import SalePage from './pages/SalePage.vue';
 import DashboardPage from './pages/DashboardPage.vue';
+import DailyOperationsPage from './pages/DailyOperationsPage.vue';
 import InventoryDashboardPage from './pages/InventoryDashboardPage.vue';
 import ReorderSuggestionPage from './pages/ReorderSuggestionPage.vue';
 import PurchaseAnalysisPage from './pages/PurchaseAnalysisPage.vue';
@@ -31,10 +32,11 @@ const inventoryDashboardAvailable = computed(() => hasAnyRole(user.value, ['ADMI
 const reorderSuggestionAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'BUYER', 'REVIEWER']));
 const purchaseAnalysisAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER', 'BUYER', 'REVIEWER']));
 const auditLogAvailable = computed(() => hasAnyRole(user.value, ['ADMIN', 'OWNER']));
-const navigation = computed(() => [...(dashboardAvailable.value ? [['dashboard', 'ダッシュボード']] : []), ...(inventoryDashboardAvailable.value ? [['inventory-dashboard', '在庫ダッシュボード']] : []), ...(reorderSuggestionAvailable.value ? [['reorder-suggestions', '買付提案']] : []), ...(purchaseAnalysisAvailable.value ? [['purchase-analysis', '仕入・検品ロス分析']] : []), ...(auditLogAvailable.value ? [['audit-logs', '監査ログ']] : []), ...availableMasters.value.map(([key, definition]) => [key, definition.title]), ['recipes', 'レシピ'], ...(salesAvailable.value ? [['sales', '販売']] : []), ...(purchaseAvailable.value ? [['purchases', '買付']] : []), ...(receiptAvailable.value ? [['receipts', '持帰り入庫']] : []), ...(inventoryAvailable.value ? [['inventory', '在庫']] : []), ...(inventoryOperationsAvailable.value ? [['inventory-operations', '棚卸・廃棄・調整']] : [])]);
+const navigation = computed(() => [...(dashboardAvailable.value ? [['dashboard', 'ダッシュボード'], ['daily-operations', '日次運用']] : []), ...(inventoryDashboardAvailable.value ? [['inventory-dashboard', '在庫ダッシュボード']] : []), ...(reorderSuggestionAvailable.value ? [['reorder-suggestions', '買付提案']] : []), ...(purchaseAnalysisAvailable.value ? [['purchase-analysis', '仕入・検品ロス分析']] : []), ...(auditLogAvailable.value ? [['audit-logs', '監査ログ']] : []), ...availableMasters.value.map(([key, definition]) => [key, definition.title]), ['recipes', 'レシピ'], ...(salesAvailable.value ? [['sales', '販売']] : []), ...(purchaseAvailable.value ? [['purchases', '買付']] : []), ...(receiptAvailable.value ? [['receipts', '持帰り入庫']] : []), ...(inventoryAvailable.value ? [['inventory', '在庫']] : []), ...(inventoryOperationsAvailable.value ? [['inventory-operations', '棚卸・廃棄・調整']] : [])]);
 const currentKey = computed(() => navigation.value.some(([key]) => key === selectedMaster.value) ? selectedMaster.value : navigation.value[0]?.[0]);
 const currentMaster = computed(() => availableMasters.value.find(([key]) => key === currentKey.value));
 function openReceiptForPurchase(purchaseId) { receiptPurchaseId.value = purchaseId; selectedMaster.value = 'receipts'; }
+function openDailyWorkflow(key) { selectedMaster.value = { Purchase: 'purchases', Receipt: 'receipts', Sale: 'sales', Waste: 'inventory-operations', InventoryCount: 'inventory-operations' }[key] ?? 'dashboard'; }
 
 onMounted(fetchUser);
 </script>
@@ -50,6 +52,7 @@ onMounted(fetchUser);
             </nav>
             <MasterPage v-if="currentMaster" :key="currentMaster[0]" :definition="currentMaster[1]" :user="user" />
             <DashboardPage v-else-if="currentKey === 'dashboard'" />
+            <DailyOperationsPage v-else-if="currentKey === 'daily-operations'" @open-workflow="openDailyWorkflow" />
             <InventoryDashboardPage v-else-if="currentKey === 'inventory-dashboard'" />
             <ReorderSuggestionPage v-else-if="currentKey === 'reorder-suggestions'" />
             <PurchaseAnalysisPage v-else-if="currentKey === 'purchase-analysis'" />
