@@ -409,3 +409,22 @@
 - PostgreSQL backupは`pg_dump -Fc`のtimestamp付きdumpを1日1回取得し、repository外の機密保存先で世代管理する。restoreは本番DBへ直接実行せず、別DBで検証後に主要テーブル件数、`SUM(stock_movements.quantity)`、売上・原価・粗利を比較する。
 - `idempotency:cleanup`は30日retentionに従い1日1回実行する。Laravel Scheduler基盤は追加せず、既存cronまたは運用ジョブから明示的に起動する。
 - MVP 1.0 Release Readyは、PostgreSQL migration、backup/restore、Acceptance Test、全回帰テスト、Pint、Vue build、diff check、重大既知不具合0、導入・運用・障害対応手順の全項目がPASSした場合だけ宣言する。
+
+## ADR-031: レシピマーケット・ポイント制度の段階導入
+
+- 状態: 暫定採用
+- 決定日: 2026-09-11
+- `/home/aomori/dx_vegeful/レシピマーケット資料`の企画書・基本構想書を、MVP 1.0後の拡張計画の入力資料として採用する。実装は公開基盤、コミュニティ、購入連携、ポイント台帳、高度化の順にTicket 026以降へ分割する。Ticket 025は運用可観測性・本番性能検証のままとする。
+- 既存のRecipe / RecipeVersion、Sale、StockMovement、SaleItemCost、AuditLog、Idempotencyの正本と不変性を、マーケット由来の注文・ポイント連携でも維持する。公開レシピの一般公開、フォーク、購入、ポイント付与・利用・取消は、それぞれ専用の状態・権限・履歴を持たせる。
+- ポイントは残高を直接更新するのではなく、`point_transactions`の増減履歴を正本とする。付与、利用、失効、取消、管理者補正を追跡し、同一売上への二重付与をtransaction、DB制約、Idempotency-Keyで防ぐ。
+- 「1杯10ポイント」「1ポイント1円相当」「12か月有効」は資料の推奨案であり、会計・税務・法務・規約・不正対策の承認までは確定仕様としない。現金換金、外部送金、売上分配は初期対象外とする。
+- 影響範囲: `docs/recipe-market-roadmap.md`、Ticket 026以降の要件・DB・API・Policy・Vue・販売連携・ポイント台帳・監査・テスト計画。
+- 今後の確認: 公開範囲・審査、CUSTOMER / CREATORの権限分離、投稿・画像・フォークの権利、購入対象、ポイント価値・有効期限・利用上限、自己購入対策、公式商品化条件をTicket 026で承認する。
+
+## ADR-032: Ticket 025 レシピマーケット・ポイント制度の最小実装
+
+- レシピ取得にはポイントを使用せず、`recipe_acquisitions` は取得記録だけを保持する。レシピのポイント販売・ポイント不足による取得拒否は実装しない。
+- ポイント台帳は `point_transactions` の符号付き合計を正本とし、購入ポイントは `point_rules` の `SMOOTHIE_PURCHASE` を参照する。商品の `point_eligible` が真で、売価が0円超かつ整数杯数のSaleItemだけを対象にする。匿名Saleには付与しない。
+- Sale CONFIRMEDの既存トランザクション内でEARNを作成し、DRAFTでは作成しない。台帳一意制約とTicket 019のSale Idempotencyを併用し、取消時は元EARNを削除せずREVERSALを作成する。
+- Sale取消で残高不足の場合は負残高を許可せず、取消を拒否して管理者対応を要求する。Reward取消は未使用ISSUEDに限りSPENDに対するREVERSALを作成し、USED後取消は許可しない。
+- Reward交換だけが通常のポイント消費であり、`SMOOTHIE_FREE` はSeederで登録する。換金、外部ポイント、ユーザー間送金、ポイント購入は提供しない。

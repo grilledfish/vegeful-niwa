@@ -25,7 +25,7 @@ class SaleResource extends JsonResource
             'total_cost' => $totalCost, 'gross_profit' => $grossProfit,
             'gross_margin_percent' => $grossProfit === null ? null : $this->grossMargin($grossProfit, $total),
             'items' => SaleItemResource::collection($this->whenLoaded('items')),
-            'created_by' => $this->created_by, 'creator' => $this->whenLoaded('createdBy', fn () => ['id' => $this->createdBy->id, 'display_name' => $this->createdBy->display_name]),
+            'created_by' => $this->created_by, 'customer_user_id' => $this->customer_user_id, 'creator' => $this->whenLoaded('createdBy', fn () => ['id' => $this->createdBy->id, 'display_name' => $this->createdBy->display_name]),
             'confirmed_at' => $this->confirmed_at?->toISOString(), 'confirmed_by' => $this->confirmed_by,
             'cancelled_at' => $this->cancelled_at?->toISOString(), 'cancelled_by' => $this->cancelled_by, 'cancellation_reason' => $this->cancellation_reason,
             'confirmer' => $this->whenLoaded('confirmedBy', fn () => $this->confirmedBy ? ['id' => $this->confirmedBy->id, 'display_name' => $this->confirmedBy->display_name] : null),

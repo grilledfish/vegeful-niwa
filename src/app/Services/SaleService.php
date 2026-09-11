@@ -19,12 +19,12 @@ use Illuminate\Validation\ValidationException;
 
 class SaleService
 {
-    public function __construct(private readonly SaleInventoryService $inventoryService) {}
+    public function __construct(private readonly SaleInventoryService $inventoryService, private readonly PointService $pointService) {}
 
     public function createSale(array $data, User $user): Sale
     {
         return DB::transaction(function () use ($data, $user): Sale {
-            $sale = Sale::query()->create([...Arr::only($data, ['sold_at', 'note', 'negative_stock_reason']), 'status' => SaleStatus::Draft, 'created_by' => $user->id]);
+            $sale = Sale::query()->create([...Arr::only($data, ['sold_at', 'note', 'negative_stock_reason', 'customer_user_id']), 'status' => SaleStatus::Draft, 'created_by' => $user->id]);
             app(AuditLogService::class)->record(AuditAction::Create, 'SALE', $sale->id, [], $sale->only(['status', 'sold_at', 'note']), [], $user);
 
             return $this->load($sale);
@@ -114,6 +114,7 @@ class SaleService
             }
             $negativeStockEvents = $this->inventoryService->fulfill($locked, $items, $user);
             $locked->update(['status' => SaleStatus::Confirmed, 'confirmed_at' => now(), 'confirmed_by' => $user->id]);
+            $this->pointService->awardForSale($locked->load('customer'), $items->load('product'));
             app(AuditLogService::class)->record(AuditAction::Confirm, 'SALE', $locked->id, ['status' => SaleStatus::Draft->value], ['status' => SaleStatus::Confirmed->value, 'items' => $items->map(fn ($item) => $item->only(['product_id', 'quantity', 'unit_price', 'amount']))->all()], ['negative_stock' => $negativeStockEvents], $user);
 
             return $this->load($locked->refresh());
@@ -127,6 +128,7 @@ class SaleService
             if ($locked->status !== SaleStatus::Confirmed) {
                 throw new SaleStateException('確定済み販売のみ取消できます。');
             }
+            $this->pointService->reverseSaleEarning($locked->load('customer'), $user);
             $items = $locked->items()->lockForUpdate()->get();
             $movements = StockMovement::query()->where('movement_type', StockMovementType::Sale)->where('reference_type', 'SALE_ITEM')->whereIn('reference_id', $items->pluck('id'))->lockForUpdate()->get();
             Ingredient::query()->whereIn('id', $movements->pluck('ingredient_id')->unique())->orderBy('id')->lockForUpdate()->get();

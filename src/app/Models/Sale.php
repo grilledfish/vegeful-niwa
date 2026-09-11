@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['sold_at', 'status', 'note', 'negative_stock_reason', 'created_by', 'confirmed_at', 'confirmed_by', 'cancelled_by', 'cancelled_at', 'cancellation_reason'])]
+#[Fillable(['sold_at', 'status', 'note', 'negative_stock_reason', 'created_by', 'customer_user_id', 'confirmed_at', 'confirmed_by', 'cancelled_by', 'cancelled_at', 'cancellation_reason'])]
 class Sale extends Model
 {
     /** @use HasFactory<SaleFactory> */
@@ -38,6 +38,11 @@ class Sale extends Model
     public function confirmedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'confirmed_by');
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'customer_user_id');
     }
 
     public function cancelledBy(): BelongsTo
