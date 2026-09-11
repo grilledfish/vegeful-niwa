@@ -18,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // Tailscale Funnel terminates HTTPS before forwarding requests to Nginx.
+        // Trust the proxy so Laravel generates HTTPS asset and redirect URLs.
+        $middleware->trustProxies(at: '*');
         $middleware->statefulApi();
     })
     ->withExceptions(function (Exceptions $exceptions): void {
