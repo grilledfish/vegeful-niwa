@@ -334,3 +334,13 @@
 
 - GitHub Actionsに`PHPUnit`、`Pint`、`Frontend build`のCIを追加した。Pull Requestとmainへのpushで実行し、PHPUnitはPHP 8.4・SQLite上で`php artisan test`を実行する。
 - GitHubの`main`にPull Request必須、1承認、承認後の古い承認破棄、会話解決、上記3チェック必須、管理者適用、force push・削除禁止のbranch protectionを設定した。
+
+## 2026-09-12 — Ticket 025: レシピマーケット・ポイント・店舗特典交換
+
+- Migration: `products.point_eligible`、`sales.customer_user_id`、`point_rules`、`point_transactions`、`rewards`、`reward_redemptions`、`recipe_market_listings`、`recipe_acquisitions`を追加した。ポイント残高は台帳SUMで算出する。
+- Sale連携: 確定処理の既存transaction内で、顧客Userが紐付いたSaleだけを対象に、設定済み`SMOOTHIE_PURCHASE`のポイント×整数杯数をEARNする。対象商品・0円無料提供・匿名販売はサーバー側で除外する。
+- 二重付与・取消: 台帳の一意性、Saleの既存Idempotency-Key、Sale row lockを組み合わせた。取消は元EARNを削除せずREVERSALを作成し、残高不足時は負残高にせず業務エラーで取消を拒否する。
+- API: `/api/points/*`、`/api/rewards/*`、`/api/recipe-market/*`、マイ取得・特典APIを追加した。Reward利用は店舗権限、Reward取消は管理権限に限定した。
+- Seed / Audit: `SMOOTHIE_PURCHASE=10`と`SMOOTHIE_FREE=100`をseedし、ポイント、Reward、マーケット取得の監査Actionを追加した。レシピ取得ではポイント台帳を変更しない。
+- Test: `Ticket025PointTest`でSale確定・DRAFT・混在Sale・再送・Sale取消REVERSAL・Reward交換・レシピ取得残高不変を確認した。
+

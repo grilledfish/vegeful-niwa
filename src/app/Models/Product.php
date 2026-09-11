@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['product_code', 'name', 'category_code', 'standard_recipe_id', 'selling_price', 'tax_rate', 'active'])]
+#[Fillable(['product_code', 'name', 'category_code', 'standard_recipe_id', 'selling_price', 'tax_rate', 'active', 'point_eligible'])]
 class Product extends Model
 {
     /** @use HasFactory<ProductFactory> */
@@ -36,6 +36,6 @@ class Product extends Model
 
     protected function casts(): array
     {
-        return ['selling_price' => 'decimal:2', 'tax_rate' => 'decimal:4', 'active' => 'boolean'];
+        return ['selling_price' => 'decimal:2', 'tax_rate' => 'decimal:4', 'active' => 'boolean', 'point_eligible' => 'boolean'];
     }
 }
