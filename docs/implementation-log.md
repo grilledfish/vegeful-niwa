@@ -329,3 +329,8 @@
 - Quality: `docker compose up -d`、空DBへの本番migration、PostgreSQL全テスト、SQLite全テスト、Pint、npm build、`git diff --check`を実行した。Pintは257 filesで成功、Vite production build成功、diff check成功。
 - Release decision: 在庫破壊、原価破壊、粗利破壊、二重処理、取消不整合、権限漏れ、監査不能、秘密情報漏洩、backup不能、restore不能の重大既知不具合は0件。`MVP 1.0 RELEASE READY`と判定する。
 - 未決事項: 日次締め、部分取消、取消の取消、高度な遡及原価再計算、負在庫承認workflow、店舗別集計、Redis / 分散lock / APM、本格負荷試験はMVP 1.1以降へ引き継ぐ。
+
+## 2026-09-09 — GitHub mainブランチ保護・必須CI
+
+- GitHub Actionsに`PHPUnit`、`Pint`、`Frontend build`のCIを追加した。Pull Requestとmainへのpushで実行し、PHPUnitはPHP 8.4・SQLite上で`php artisan test`を実行する。
+- GitHubの`main`にPull Request必須、1承認、承認後の古い承認破棄、会話解決、上記3チェック必須、管理者適用、force push・削除禁止のbranch protectionを設定した。

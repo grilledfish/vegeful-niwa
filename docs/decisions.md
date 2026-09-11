@@ -2,6 +2,15 @@
 
 上位設計を補完する承認済みの設計判断を記録する。未決事項は各項目の「今後の確認」に記載する。
 
+## ADR-026: mainブランチの保護と必須CI
+
+- 状態: 採用
+- 決定日: 2026-09-09
+- 決定: GitHubの`main`は直接pushを許可せず、Pull Request経由のみとする。マージには1件以上の承認、承認後の新規コミットで古い承認を無効化、会話の解決、必須CI（`PHPUnit`、`Pint`、`Frontend build`）の成功を要求する。管理者にも適用し、force pushとブランチ削除は禁止する。
+- 理由: 本番系ブランチへの未検証変更を防ぎ、PHPUnitを含む最低限の品質ゲートを全変更へ強制するため。
+- 影響範囲: GitHub branch protection、`.github/workflows/ci.yml`、Pull Request運用。
+- 今後の確認: CODEOWNERSによる担当者レビュー、Dependabot、デプロイ環境に応じた追加のsecret scanを必要に応じて導入する。
+
 ## ADR-001: 利用者テーブルの初期構築
 
 - 状態: 採用
