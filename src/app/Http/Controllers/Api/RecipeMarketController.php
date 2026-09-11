@@ -23,7 +23,7 @@ class RecipeMarketController extends Controller
             abort(404);
         }
 
-return ['data' => $listing->load(['recipe', 'recipeVersion.items.ingredient'])];
+        return ['data' => $listing->load(['recipe', 'recipeVersion.items.ingredient'])];
     }
 
     public function store(Request $request)
@@ -51,13 +51,13 @@ return ['data' => $listing->load(['recipe', 'recipeVersion.items.ingredient'])];
             abort(404);
         }
 
-return DB::transaction(function () use ($request, $listing) {
+        return DB::transaction(function () use ($request, $listing) {
             $existing = RecipeAcquisition::query()->firstOrCreate(['user_id' => $request->user()->id, 'recipe_market_listing_id' => $listing->id], ['recipe_id' => $listing->recipe_id, 'recipe_version_id' => $listing->recipe_version_id, 'acquired_at' => now()]);
             if ($existing->wasRecentlyCreated) {
                 app(AuditLogService::class)->record(AuditAction::RecipeAcquire, 'RECIPE_ACQUISITION', $existing->id, [], ['listing_id' => $listing->id], ['points_used' => 0], $request->user());
             }
 
-return ['data' => $existing];
+            return ['data' => $existing];
         });
     }
 

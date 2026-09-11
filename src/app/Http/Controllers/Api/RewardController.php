@@ -40,7 +40,7 @@ class RewardController extends Controller
             abort(403);
         }
 
-return DB::transaction(function () use ($redemption, $request) {
+        return DB::transaction(function () use ($redemption, $request) {
             $r = RewardRedemption::query()->lockForUpdate()->findOrFail($redemption->id);
             if ($r->status !== RewardRedemptionStatus::Issued) {
                 throw ValidationException::withMessages(['redemption' => '未使用の特典だけ利用できます。']);
@@ -57,7 +57,7 @@ return DB::transaction(function () use ($redemption, $request) {
             abort(403);
         }
 
-return DB::transaction(function () use ($redemption, $request) {
+        return DB::transaction(function () use ($redemption, $request) {
             $r = RewardRedemption::query()->lockForUpdate()->findOrFail($redemption->id);
             if ($r->status !== RewardRedemptionStatus::Issued) {
                 throw ValidationException::withMessages(['redemption' => '未使用の特典だけ取消できます。']);

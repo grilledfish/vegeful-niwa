@@ -67,6 +67,6 @@ class Ticket025PointTest extends TestCase
         $listing = RecipeMarketListing::query()->create(['recipe_id' => $recipe->id, 'recipe_version_id' => $version->id, 'owner_user_id' => $admin->id, 'title' => '公開レシピ', 'status' => 'PUBLISHED', 'published_at' => now()]);
         $before = (int) PointTransaction::query()->where('user_id', $user->id)->sum('points');
         $this->actingAs($user)->postJson("/api/recipe-market/{$listing->id}/acquire")->assertOk();
-        $this->assertSame($before, (int) PointTransaction::query()->where('user_id',$user->id)->sum('points'));
+        $this->assertSame($before, (int) PointTransaction::query()->where('user_id', $user->id)->sum('points'));
     }
 }
