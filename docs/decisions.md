@@ -428,3 +428,13 @@
 - Sale CONFIRMEDの既存トランザクション内でEARNを作成し、DRAFTでは作成しない。台帳一意制約とTicket 019のSale Idempotencyを併用し、取消時は元EARNを削除せずREVERSALを作成する。
 - Sale取消で残高不足の場合は負残高を許可せず、取消を拒否して管理者対応を要求する。Reward取消は未使用ISSUEDに限りSPENDに対するREVERSALを作成し、USED後取消は許可しない。
 - Reward交換だけが通常のポイント消費であり、`SMOOTHIE_FREE` はSeederで登録する。換金、外部ポイント、ユーザー間送金、ポイント購入は提供しない。
+
+## ADR-033: Ticket 026 レシピマーケット公開基盤の要件・運用ルール
+
+- 状態はDRAFT、PRIVATE、LINK、PUBLIC、SUSPENDED、ARCHIVEDを採用する。審査中は状態を増やさず、申請履歴で表現する。審査承認なしのPUBLIC化は許可しない。
+- 公開済みRecipeVersion、Listingの材料・分量・説明・タイトル・画像は直接編集せず、変更時は新Versionまたは再審査とする。ARCHIVEDからの復活は行わず、新しいListingを作成する。
+- CUSTOMER / CREATORは既存業務roleへ直ちに追加せず、既存USERを基底とするcapabilityで表現する。ADMIN / OWNER / REVIEWERの審査・停止権限と分離し、Policy / Gateを認可の正本とする。
+- 投稿時に権利保有、第三者権利非侵害、店舗表示・注文・販売・サービス内宣伝の利用許諾を確認する。ただし著作権移転、報酬、フォーク、公式商品化、売上分配の法的条件は未確定で、専門家承認後の別Ticketとする。
+- 画像はStorage abstractionを通した非公開領域へ保存し、JPEG / PNG / WebP、10MB、5枚、長辺4096pxを初期案とする。EXIF除去、実体検査、署名付き配信、secret・個人情報を含まないURLを後続実装の必須条件とする。
+- 公開・取得・注文・販売では、Recipe、RecipeVersion、作者名、タイトル、説明、画像識別子等の表示snapshotを保持する。Ticket 025の取得記録には現時点でsnapshot列がないため、既存コードを変更せずTicket 027以降のmigration対象として明示する。
+- 健康・医療効果、食品表示、景品表示、著作権・商標・肖像、退会後の権利処理は法務・食品表示・会計確認待ちであり、Ticket 026では法的適法性を確定しない。
