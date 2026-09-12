@@ -344,3 +344,9 @@
 - Seed / Audit: `SMOOTHIE_PURCHASE=10`と`SMOOTHIE_FREE=100`をseedし、ポイント、Reward、マーケット取得の監査Actionを追加した。レシピ取得ではポイント台帳を変更しない。
 - Test: `Ticket025PointTest`でSale確定・DRAFT・混在Sale・再送・Sale取消REVERSAL・Reward交換・レシピ取得残高不変を確認した。
 
+## 2026-09-12 — Ticket 026: レシピマーケット公開基盤 要件・運用ルール確定
+
+- Ticket 026は要件確定Ticketのため、アプリケーションコード・migration・既存Ticket 025 APIの変更は行わなかった。
+- `docs/ticket-026.md`へ、DRAFT / PRIVATE / LINK / PUBLIC / SUSPENDED / ARCHIVEDの状態遷移表、審査・通報・停止・再審査フロー、CUSTOMER / CREATOR capabilityと既存業務roleの境界、プロフィール最小項目、権利・画像・snapshot方針、後続Ticket境界、承認待ち一覧を追記した。
+- Ticket 025との整合を確認した。既存`recipe_acquisitions`はRecipe / RecipeVersion IDと日時を保持するが、作者名・タイトル・説明・画像snapshot、申請履歴、公開Policy、token公開は未実装であり、Ticket 027以降の差分として明示した。既存のポイント台帳、Reward、取得記録、Sale・原価・在庫・監査・冪等性の正本は変更しない。
+- 検証は既存コードを変更していないため、Ticket 025完了時点のPostgreSQL / SQLite全テスト、Pint、npm build、git diff --checkの結果を維持する。
