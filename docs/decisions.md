@@ -438,3 +438,15 @@
 - 画像はStorage abstractionを通した非公開領域へ保存し、JPEG / PNG / WebP、10MB、5枚、長辺4096pxを初期案とする。EXIF除去、実体検査、署名付き配信、secret・個人情報を含まないURLを後続実装の必須条件とする。
 - 公開・取得・注文・販売では、Recipe、RecipeVersion、作者名、タイトル、説明、画像識別子等の表示snapshotを保持する。Ticket 025の取得記録には現時点でsnapshot列がないため、既存コードを変更せずTicket 027以降のmigration対象として明示する。
 - 健康・医療効果、食品表示、景品表示、著作権・商標・肖像、退会後の権利処理は法務・食品表示・会計確認待ちであり、Ticket 026では法的適法性を確定しない。
+
+## ADR-034: Ticket 027 レシピマーケット掲載・審査・公開Policyの実装境界
+
+- 状態はTicket 026で採用したDRAFT、PRIVATE、LINK、PUBLIC、SUSPENDED、ARCHIVEDを実装し、申請中はListing statusへ追加せず申請履歴で表現する。
+- 既存Ticket 025のPUBLISHED Listingは、公開状態を失わせないため原則PUBLICへforward migrationする。ただし審査履歴がない既存Listingを審査承認済みとは扱わず、所有者・RecipeVersion整合性に問題があるものは公開queryから除外して運営確認対象とする。
+- Listing、Recipe、RecipeVersion、owner_user_idの整合性は、サーバー側のService / Policyを正本とし、可能な範囲でDB制約・一意制約でも補強する。公開済みRecipeVersionの直接編集・差替えは許可しない。
+- 申請・審査履歴には申請対象RecipeVersion、申請者、審査者、結果、理由、日時を保存する。申請者本人による自分の投稿の単独承認は禁止する。承認は自動公開を意味しない。
+- CUSTOMER / CREATORは既存業務roleへ直ちに追加せず、既存USERを基底とするcapability / profileで扱い、API Policy / Gateを認可の正本とする。
+- LINK tokenは暗号学的乱数から生成し、DBにはhashのみ保存する。再発行時は旧tokenを無効化し、token平文をログ・AuditLog・エラー応答へ出力しない。
+- 申請、審査、公開、停止、再公開等は行ロック、状態再確認、Idempotency-Key、AuditLogを組み合わせ、業務更新と監査記録を同一transactionへ含める。
+- `docs/recipe-market-roadmap.md`が現リポジトリに存在しないため、本TicketはTicket 026の決定表と既存025実装を直接の入力資料とする。ロードマップの内容と矛盾が判明した場合は、実装前に差分を再確認する。
+- 法務・食品表示・画像・退会後の権利処理、フォーク、報酬・売上分配は本Ticketで確定せず、Ticket 028以降または別Ticketへ引き継ぐ。

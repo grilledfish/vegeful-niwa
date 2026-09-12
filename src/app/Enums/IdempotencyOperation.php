@@ -19,4 +19,13 @@ enum IdempotencyOperation: string
     case WasteReverse = 'WASTE_REVERSE';
     case InventoryCountReverse = 'INVENTORY_COUNT_REVERSE';
     case InventoryAdjustmentReverse = 'INVENTORY_ADJUSTMENT_REVERSE';
+    case MarketListingCreate = 'MARKET_LISTING_CREATE';
+    case MarketListingUpdate = 'MARKET_LISTING_UPDATE';
+    case MarketListingSubmit = 'MARKET_LISTING_SUBMIT';
+    case MarketListingReview = 'MARKET_LISTING_REVIEW';
+    case MarketListingPublish = 'MARKET_LISTING_PUBLISH';
+    case MarketListingUnpublish = 'MARKET_LISTING_UNPUBLISH';
+    case MarketListingSuspend = 'MARKET_LISTING_SUSPEND';
+    case MarketListingArchive = 'MARKET_LISTING_ARCHIVE';
+    case MarketListingTokenRotate = 'MARKET_LISTING_TOKEN_ROTATE';
 }

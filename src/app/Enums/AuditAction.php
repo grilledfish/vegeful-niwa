@@ -24,4 +24,10 @@ enum AuditAction: string
     case MarketListingCreate = 'MARKET_LISTING_CREATE';
     case MarketListingPublish = 'MARKET_LISTING_PUBLISH';
     case RecipeAcquire = 'RECIPE_ACQUIRE';
+    case MarketListingSubmit = 'MARKET_LISTING_SUBMIT';
+    case MarketListingReview = 'MARKET_LISTING_REVIEW';
+    case MarketListingUnpublish = 'MARKET_LISTING_UNPUBLISH';
+    case MarketListingSuspend = 'MARKET_LISTING_SUSPEND';
+    case MarketListingArchive = 'MARKET_LISTING_ARCHIVE';
+    case MarketListingTokenRotate = 'MARKET_LISTING_TOKEN_ROTATE';
 }

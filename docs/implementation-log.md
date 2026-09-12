@@ -350,3 +350,20 @@
 - `docs/ticket-026.md`へ、DRAFT / PRIVATE / LINK / PUBLIC / SUSPENDED / ARCHIVEDの状態遷移表、審査・通報・停止・再審査フロー、CUSTOMER / CREATOR capabilityと既存業務roleの境界、プロフィール最小項目、権利・画像・snapshot方針、後続Ticket境界、承認待ち一覧を追記した。
 - Ticket 025との整合を確認した。既存`recipe_acquisitions`はRecipe / RecipeVersion IDと日時を保持するが、作者名・タイトル・説明・画像snapshot、申請履歴、公開Policy、token公開は未実装であり、Ticket 027以降の差分として明示した。既存のポイント台帳、Reward、取得記録、Sale・原価・在庫・監査・冪等性の正本は変更しない。
 - 検証は既存コードを変更していないため、Ticket 025完了時点のPostgreSQL / SQLite全テスト、Pint、npm build、git diff --checkの結果を維持する。
+
+## 2026-09-13 — Ticket 027 指示書: レシピマーケット掲載・審査・公開Policy実装
+
+- `docs/ticket-027.md`を追加した。Ticket 026の決定に基づき、Listing / RecipeVersion所有者整合性、公開状態、申請・審査履歴、CUSTOMER / CREATOR capability、Policy / Gate、公開query、LINK token、AuditLog / Idempotency / transactionの実装範囲を定義した。
+- 既存`PUBLISHED` Listingの`PUBLIC`移行方針、不整合データの公開query除外、既存取得記録を変更しない境界を明記した。
+- Ticket 028（権利同意・通報・停止・異議申立て）、029（画像）、030（取得・注文・販売snapshot）との責務分担を明記した。今回は指示書作成のためアプリケーションコード・migration・既存APIは変更していない。
+- `docs/recipe-market-roadmap.md`がリポジトリに存在しないため、ADR-034へ欠落資料と確認方針を記録した。
+
+## 2026-09-13 — Ticket 027: レシピマーケット掲載・審査・公開Policy実装
+
+- Migration: `recipe_market_listings`へ公開状態拡張、旧`PUBLISHED`から`PUBLIC`への移行、legacy公開識別、LINK token hash、状態理由を追加し、`recipe_market_reviews`申請・審査履歴テーブルを追加した。既存取得記録は変更していない。
+- Backend: Listing / Recipe / RecipeVersion / owner整合性、状態遷移、申請、審査、公開・非公開、停止、アーカイブ、LINK token再発行を`RecipeMarketService`へ集約した。
+- Policy / API: `RecipeMarketListingPolicy`を追加し、公開query、CUSTOMER / CREATOR相当の本人操作、REVIEWER審査、OWNER / ADMIN運営操作を認可した。既存マーケットAPIに更新、申請、審査、公開状態変更、token閲覧・再発行を追加した。公開Resourceからtoken hash、個人情報、内部情報を除外した。
+- Audit / Idempotency: マーケット状態変更・申請・審査・token再発行へ既存AuditLog / Idempotency基盤を適用し、取得時の既存AuditLogも維持した。
+- Test: `Ticket027RecipeMarketPublicationTest`を追加し、申請・審査・公開、未承認公開拒否、自己審査拒否、所有整合性、ARCHIVED復活拒否、LINK token秘匿・停止を検証した。
+- 実行結果: PostgreSQL全266 tests / 1392 assertions、SQLite全266 tests / 1392 assertionsが成功。Pint 278 files、`npm run build`、`git diff --check`も成功した。
+- 未解決事項: 権利同意・通報・異議申立て（028）、画像処理（029）、取得・注文・販売snapshot（030）は未実装。`docs/recipe-market-roadmap.md`は引き続きリポジトリに存在しない。
