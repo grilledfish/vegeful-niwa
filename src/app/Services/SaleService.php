@@ -8,6 +8,8 @@ use App\Enums\StockMovementType;
 use App\Exceptions\SaleStateException;
 use App\Models\Ingredient;
 use App\Models\Product;
+use App\Models\RecipeAcquisition;
+use App\Models\RecipeMarketListing;
 use App\Models\RecipeVersion;
 use App\Models\Sale;
 use App\Models\SaleItem;
@@ -19,7 +21,7 @@ use Illuminate\Validation\ValidationException;
 
 class SaleService
 {
-    public function __construct(private readonly SaleInventoryService $inventoryService, private readonly PointService $pointService) {}
+    public function __construct(private readonly SaleInventoryService $inventoryService, private readonly PointService $pointService, private readonly RecipeMarketService $recipeMarketService) {}
 
     public function createSale(array $data, User $user): Sale
     {
@@ -51,11 +53,13 @@ class SaleService
             if (! $product->active) {
                 throw ValidationException::withMessages(['product_id' => '無効な商品は新規販売に使用できません。']);
             }
-            $version = $this->resolveRecipeVersion($product);
+            $marketListing = isset($data['recipe_market_listing_id']) ? $this->resolveMarketListingForSale($locked, (int) $data['recipe_market_listing_id']) : null;
+            $version = $marketListing?->recipeVersion ?? $this->resolveRecipeVersion($product);
 
             $item = $locked->items()->create([
                 ...Arr::only($data, ['product_id', 'quantity', 'sort_order']),
                 'recipe_version_id' => $version?->id,
+                'recipe_market_listing_id' => $marketListing?->id,
                 'unit_price' => $product->selling_price,
                 'amount' => $this->calculateAmount($data['quantity'], $product->selling_price),
             ]);
@@ -69,18 +73,25 @@ class SaleService
     {
         return DB::transaction(function () use ($item, $data): SaleItem {
             $saleId = SaleItem::query()->whereKey($item->id)->value('sale_id');
-            $this->lockedDraft(Sale::query()->findOrFail($saleId));
+            $sale = $this->lockedDraft(Sale::query()->findOrFail($saleId));
             $locked = SaleItem::query()->lockForUpdate()->findOrFail($item->id);
             $before = $locked->only(['sale_id', 'product_id', 'recipe_version_id', 'quantity', 'unit_price', 'amount', 'sort_order']);
             $productId = $data['product_id'] ?? $locked->product_id;
             $quantity = $data['quantity'] ?? $locked->quantity;
             $updates = Arr::only($data, ['quantity', 'sort_order']);
+            $marketListingId = array_key_exists('recipe_market_listing_id', $data) ? $data['recipe_market_listing_id'] : $locked->recipe_market_listing_id;
             if ((int) $productId !== $locked->product_id) {
                 $product = Product::query()->with('standardRecipe.activeVersion')->findOrFail($productId);
                 if (! $product->active) {
                     throw ValidationException::withMessages(['product_id' => '無効な商品は新規販売に使用できません。']);
                 }
                 $updates += ['product_id' => $product->id, 'recipe_version_id' => $this->resolveRecipeVersion($product)?->id, 'unit_price' => $product->selling_price];
+            }
+            if ($marketListingId !== null) {
+                $marketListing = $this->resolveMarketListingForSale($sale, (int) $marketListingId);
+                $updates += ['recipe_market_listing_id' => $marketListing->id, 'recipe_version_id' => $marketListing->recipe_version_id];
+            } else {
+                $updates['recipe_market_listing_id'] = null;
             }
             $unitPrice = $updates['unit_price'] ?? $locked->unit_price;
             $updates['amount'] = $this->calculateAmount((string) $quantity, (string) $unitPrice);
@@ -111,6 +122,15 @@ class SaleService
             $items = $locked->items()->lockForUpdate()->get();
             if ($items->isEmpty()) {
                 throw new SaleStateException('販売確定には1件以上の明細が必要です。');
+            }
+            foreach ($items as $item) {
+                if ($item->recipe_market_listing_id) {
+                    $market = $this->resolveMarketListingForSale($locked, $item->recipe_market_listing_id);
+                    if ($market->recipe_version_id !== $item->recipe_version_id) {
+                        throw new SaleStateException('販売明細のRecipeVersionがマーケットListingと一致しません。');
+                    }
+                    $item->update(['market_snapshot' => $this->recipeMarketService->snapshotForListing($market, $user)]);
+                }
             }
             $negativeStockEvents = $this->inventoryService->fulfill($locked, $items, $user);
             $locked->update(['status' => SaleStatus::Confirmed, 'confirmed_at' => now(), 'confirmed_by' => $user->id]);
@@ -194,11 +214,27 @@ class SaleService
 
     private function relations(): array
     {
-        return ['items.sale', 'items.product', 'items.recipeVersion.recipe', 'items.costs.ingredient', 'createdBy', 'confirmedBy', 'cancelledBy'];
+        return ['items.sale', 'items.product', 'items.recipeVersion.recipe', 'items.marketListing', 'items.costs.ingredient', 'createdBy', 'confirmedBy', 'cancelledBy'];
     }
 
     private function itemRelations(): array
     {
-        return ['sale', 'product', 'recipeVersion.recipe', 'costs.ingredient'];
+        return ['sale', 'product', 'recipeVersion.recipe', 'marketListing', 'costs.ingredient'];
+    }
+
+    private function resolveMarketListingForSale(Sale $sale, int $listingId): RecipeMarketListing
+    {
+        if (! $sale->customer_user_id) {
+            throw new SaleStateException('マーケットレシピ利用には顧客の取得記録が必要です。');
+        }
+        $listing = RecipeMarketListing::query()->with(['recipe', 'recipeVersion.items.ingredient', 'owner.marketProfile', 'images'])->findOrFail($listingId);
+        if (! $this->recipeMarketService->publicQuery()->whereKey($listing->id)->exists()) {
+            throw new SaleStateException('現在公開されていないマーケットレシピは利用できません。');
+        }
+        if (! RecipeAcquisition::query()->where('user_id', $sale->customer_user_id)->where('recipe_market_listing_id', $listing->id)->exists()) {
+            throw new SaleStateException('顧客がマーケットレシピを取得していません。');
+        }
+
+        return $listing;
     }
 }

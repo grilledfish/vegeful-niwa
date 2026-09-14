@@ -402,3 +402,11 @@
 - Privacy / public query: 公開queryは無効作者、SUSPENDED / ARCHIVED Listingを除外し、公開プロフィールResourceは表示名・紹介文・アイコン識別子・公開Listing数だけを返す。token、login ID、連絡先、内部User ID、通報者情報は公開しない。
 - Transaction / Audit / Idempotency: 状態変更、同意、通報、異議申立ては行ロック・transaction・既存Idempotency基盤・AuditLogを利用する。作者無効化時は既存Listingを物理削除せずSUSPENDEDへ遷移する。
 - Test / quality: Ticket 027回帰4 tests / 21 assertions、全テスト266 tests / 1392 assertions、Pint 284 files、migration、npm build、git diff --checkを実行した。Ticket 028専用Feature Testは今後追加する。
+
+## 2026-09-14 — Ticket 030: 取得・販売へのマーケットsnapshot連携
+
+- Migration / Model: \`recipe_acquisitions\`へsnapshot version・JSON、\`sale_items\`へマーケットListing参照・販売snapshot JSONを追加した。既存の取得一意制約、SaleItemCost、StockMovement、原価・粗利の正本は変更していない。
+- Acquisition: 取得時にListing、RecipeVersion・材料、作者公開プロフィール、READY画像の表示snapshotを同一transactionで保存し、再取得時は既存記録とsnapshotを返す。取得時のポイント台帳は変更しない。
+- Sale: 取得済み顧客だけがマーケットListingをSaleItemへ指定でき、追加・更新・確定時に公開状態、作者状態、RecipeVersion整合性、取得資格を再確認する。確定transaction内で販売snapshotを固定し、取消後も元snapshotを保持する。
+- Privacy / boundary: 画像はpublic_identifier・variant等だけをsnapshotへ保存し、Storage内部key・署名URL・token・連絡先・決済情報・原価・在庫・ポイントを保存しない。注文モデルは既存実装に存在しないため、新しい注文・決済状態は導入していない。
+- Test: \`Ticket030MarketSnapshotTest\`を追加し、取得snapshotの不変性・再取得冪等性、未取得販売拒否、販売確定snapshot、Sale取消後のsnapshot保持を検証した。

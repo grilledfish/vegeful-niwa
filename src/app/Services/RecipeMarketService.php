@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AuditAction;
 use App\Exceptions\RecipeStateException;
 use App\Models\Recipe;
+use App\Models\RecipeAcquisition;
 use App\Models\RecipeMarketAppeal;
 use App\Models\RecipeMarketConsent;
 use App\Models\RecipeMarketListing;
@@ -24,7 +25,7 @@ class RecipeMarketService
     public function publicQuery(): Builder
     {
         return RecipeMarketListing::query()
-            ->with(['recipe', 'recipeVersion.items.ingredient', 'owner.marketProfile', 'images' => fn (Builder $query) => $query->where('status', 'READY')->orderBy('sort_order')])
+            ->with(['recipe', 'recipeVersion.items.ingredient', 'owner.marketProfile', 'images' => fn ($query) => $query->where('status', 'READY')->orderBy('sort_order')])
             ->whereIn('status', ['PUBLIC', 'PUBLISHED'])
             ->whereHas('owner', fn (Builder $query) => $query->where('status', 'ACTIVE')->whereDoesntHave('marketProfile', fn (Builder $profile) => $profile->whereIn('status', ['SUSPENDED', 'DISABLED', 'DELETED', 'WITHDRAWN'])))
             ->where(function (Builder $query): void {
@@ -32,6 +33,39 @@ class RecipeMarketService
             })
             ->whereHas('recipeVersion', fn (Builder $query) => $query->whereColumn('recipe_id', 'recipe_market_listings.recipe_id'))
             ->latest('published_at');
+    }
+
+    public function acquire(RecipeMarketListing $listing, User $actor): RecipeAcquisition
+    {
+        return DB::transaction(function () use ($listing, $actor): RecipeAcquisition {
+            $locked = RecipeMarketListing::query()->with(['recipe', 'recipeVersion.items.ingredient', 'owner.marketProfile', 'images'])->lockForUpdate()->findOrFail($listing->id);
+            if (! $this->publicQuery()->whereKey($locked->id)->exists()) {
+                abort(404);
+            }
+            $acquisition = RecipeAcquisition::query()->where('user_id', $actor->id)->where('recipe_market_listing_id', $locked->id)->lockForUpdate()->first();
+            if ($acquisition) {
+                return $acquisition->fresh();
+            }
+            $acquisition = RecipeAcquisition::query()->create(['user_id' => $actor->id, 'recipe_market_listing_id' => $locked->id, 'recipe_id' => $locked->recipe_id, 'recipe_version_id' => $locked->recipe_version_id, 'acquired_at' => now(), 'snapshot_version' => '1', 'market_snapshot' => $this->snapshotForListing($locked, $actor)]);
+            $this->audit->record(AuditAction::RecipeAcquire, 'RECIPE_ACQUISITION', $acquisition->id, [], ['listing_id' => $locked->id, 'snapshot_version' => '1'], [], $actor);
+
+            return $acquisition->fresh();
+        });
+    }
+
+    public function snapshotForListing(RecipeMarketListing $listing, ?User $capturedBy = null): array
+    {
+        $listing->loadMissing(['recipe', 'recipeVersion.items.ingredient', 'owner.marketProfile', 'images']);
+
+        return [
+            'snapshot_version' => '1',
+            'captured_at' => now()->toISOString(),
+            'captured_by' => $capturedBy?->id,
+            'listing' => ['id' => $listing->id, 'status' => $listing->status, 'title' => $listing->title, 'description' => $listing->description],
+            'recipe' => ['id' => $listing->recipe_id, 'version_id' => $listing->recipe_version_id, 'version_no' => $listing->recipeVersion?->version_no, 'name' => $listing->recipe?->name, 'description' => $listing->recipe?->description, 'items' => $listing->recipeVersion?->items->map(fn ($item) => ['ingredient_id' => $item->ingredient_id, 'ingredient_name' => $item->ingredient?->name, 'quantity' => (string) $item->quantity, 'unit' => $item->unit, 'sort_order' => $item->sort_order])->values()->all() ?? []],
+            'author' => ['display_name' => $listing->owner?->marketProfile?->display_name ?? $listing->owner?->display_name, 'bio' => $listing->owner?->marketProfile?->bio, 'icon_identifier' => $listing->owner?->marketProfile?->icon_identifier],
+            'images' => $listing->images->where('status', 'READY')->sortBy('sort_order')->map(fn ($image) => ['public_identifier' => $image->public_identifier, 'role' => $image->image_role, 'variant' => 'thumbnail', 'sort_order' => $image->sort_order, 'is_primary' => $image->is_primary])->values()->all(),
+        ];
     }
 
     public function create(array $data, User $actor): RecipeMarketListing

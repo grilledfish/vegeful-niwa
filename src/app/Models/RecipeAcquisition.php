@@ -6,11 +6,11 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['user_id', 'recipe_market_listing_id', 'recipe_id', 'recipe_version_id', 'acquired_at'])] class RecipeAcquisition extends Model
+#[Fillable(['user_id', 'recipe_market_listing_id', 'recipe_id', 'recipe_version_id', 'acquired_at', 'snapshot_version', 'market_snapshot'])] class RecipeAcquisition extends Model
 {
     protected function casts(): array
     {
-        return ['acquired_at' => 'datetime'];
+        return ['acquired_at' => 'datetime', 'market_snapshot' => 'array'];
     }
 
     public function listing(): BelongsTo

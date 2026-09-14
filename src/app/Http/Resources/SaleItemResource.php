@@ -21,6 +21,8 @@ class SaleItemResource extends JsonResource
             'product' => $this->whenLoaded('product', fn () => ['id' => $this->product->id, 'product_code' => $this->product->product_code, 'name' => $this->product->name]),
             'quantity' => $this->quantity, 'unit_price' => $this->unit_price, 'amount' => $this->amount, 'sort_order' => $this->sort_order,
             'recipe_version_id' => $this->recipe_version_id,
+            'recipe_market_listing_id' => $this->recipe_market_listing_id,
+            'market_snapshot' => $this->when($confirmed, $this->market_snapshot),
             'recipe_version' => $this->whenLoaded('recipeVersion', fn () => $this->recipeVersion ? ['id' => $this->recipeVersion->id, 'version_no' => $this->recipeVersion->version_no, 'recipe_id' => $this->recipeVersion->recipe_id, 'recipe_name' => $this->recipeVersion->recipe->name] : null),
             'cost_of_goods_sold' => $cost,
             'gross_profit' => $grossProfit,

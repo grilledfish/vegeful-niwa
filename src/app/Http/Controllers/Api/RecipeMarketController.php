@@ -2,20 +2,16 @@
 
 namespace App\Http\Controllers\Api;
 
-use App\Enums\AuditAction;
 use App\Enums\IdempotencyOperation;
 use App\Http\Controllers\Controller;
 use App\Models\Recipe;
-use App\Models\RecipeAcquisition;
 use App\Models\RecipeMarketAppeal;
 use App\Models\RecipeMarketImage;
 use App\Models\RecipeMarketListing;
 use App\Models\RecipeMarketReport;
-use App\Services\AuditLogService;
 use App\Services\RecipeMarketImageService;
 use App\Services\RecipeMarketService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 
@@ -260,18 +256,7 @@ class RecipeMarketController extends Controller
             abort(404);
         }
 
-        return DB::transaction(function () use ($request, $listing) {
-            $listing = $this->service->publicQuery()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
-            $acquisition = RecipeAcquisition::query()->firstOrCreate(
-                ['user_id' => $request->user()->id, 'recipe_market_listing_id' => $listing->id],
-                ['recipe_id' => $listing->recipe_id, 'recipe_version_id' => $listing->recipe_version_id, 'acquired_at' => now()],
-            );
-            if ($acquisition->wasRecentlyCreated) {
-                app(AuditLogService::class)->record(AuditAction::RecipeAcquire, 'RECIPE_ACQUISITION', $acquisition->id, [], ['listing_id' => $listing->id], ['points_used' => 0], $request->user());
-            }
-
-            return ['data' => $acquisition];
-        });
+        return ['data' => $this->service->acquire($listing, $request->user())];
     }
 
     public function mine(Request $request)
