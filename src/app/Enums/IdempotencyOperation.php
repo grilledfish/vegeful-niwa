@@ -28,4 +28,10 @@ enum IdempotencyOperation: string
     case MarketListingSuspend = 'MARKET_LISTING_SUSPEND';
     case MarketListingArchive = 'MARKET_LISTING_ARCHIVE';
     case MarketListingTokenRotate = 'MARKET_LISTING_TOKEN_ROTATE';
+    case MarketConsent = 'MARKET_CONSENT';
+    case MarketReport = 'MARKET_REPORT';
+    case MarketReportResolve = 'MARKET_REPORT_RESOLVE';
+    case MarketListingAppeal = 'MARKET_LISTING_APPEAL';
+    case MarketAppealReview = 'MARKET_APPEAL_REVIEW';
+    case MarketListingReopen = 'MARKET_LISTING_REOPEN';
 }

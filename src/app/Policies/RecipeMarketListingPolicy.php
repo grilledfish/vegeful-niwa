@@ -12,6 +12,11 @@ class RecipeMarketListingPolicy
         return true;
     }
 
+    public function marketOperate(User $user): bool
+    {
+        return $user->hasAnyRole(['ADMIN', 'OWNER', 'REVIEWER']);
+    }
+
     public function view(User $user, RecipeMarketListing $listing): bool
     {
         return $this->isPublic($listing) || $this->isOwnerOrManager($user, $listing) || ($user->hasRole('REVIEWER') && $listing->reviews()->exists());

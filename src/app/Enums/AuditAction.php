@@ -30,4 +30,12 @@ enum AuditAction: string
     case MarketListingSuspend = 'MARKET_LISTING_SUSPEND';
     case MarketListingArchive = 'MARKET_LISTING_ARCHIVE';
     case MarketListingTokenRotate = 'MARKET_LISTING_TOKEN_ROTATE';
+    case MarketConsent = 'MARKET_CONSENT';
+    case MarketConsentWithdraw = 'MARKET_CONSENT_WITHDRAW';
+    case MarketProfileUpdate = 'MARKET_PROFILE_UPDATE';
+    case MarketReport = 'MARKET_REPORT';
+    case MarketReportResolve = 'MARKET_REPORT_RESOLVE';
+    case MarketListingReopen = 'MARKET_LISTING_REOPEN';
+    case MarketAppeal = 'MARKET_APPEAL';
+    case MarketAppealReview = 'MARKET_APPEAL_REVIEW';
 }

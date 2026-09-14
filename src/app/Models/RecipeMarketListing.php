@@ -37,6 +37,21 @@ class RecipeMarketListing extends Model
         return $this->hasMany(RecipeMarketReview::class);
     }
 
+    public function consents(): HasMany
+    {
+        return $this->hasMany(RecipeMarketConsent::class);
+    }
+
+    public function reports(): HasMany
+    {
+        return $this->hasMany(RecipeMarketReport::class);
+    }
+
+    public function appeals(): HasMany
+    {
+        return $this->hasMany(RecipeMarketAppeal::class);
+    }
+
     public function approvedReview(): HasMany
     {
         return $this->reviews()->where('status', 'APPROVED')->latestOfMany('submission_no');

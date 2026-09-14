@@ -7,7 +7,9 @@ use App\Enums\IdempotencyOperation;
 use App\Http\Controllers\Controller;
 use App\Models\Recipe;
 use App\Models\RecipeAcquisition;
+use App\Models\RecipeMarketAppeal;
 use App\Models\RecipeMarketListing;
+use App\Models\RecipeMarketReport;
 use App\Services\AuditLogService;
 use App\Services\RecipeMarketService;
 use Illuminate\Http\Request;
@@ -67,6 +69,81 @@ class RecipeMarketController extends Controller
         $data = $request->validate(['allergen_declared' => ['required', 'boolean'], 'health_claims_checked' => ['required', 'boolean'], 'rights_confirmed' => ['required', 'accepted'], 'store_use_consent' => ['required', 'accepted'], 'image_rights_confirmed' => ['required', 'accepted']]);
 
         return $this->idempotent($request, IdempotencyOperation::MarketListingSubmit, 'RECIPE_MARKET_LISTING', $listing->id, fn () => ['data' => $this->service->submit($listing, $data, $request->user())]);
+    }
+
+    public function storeConsent(Request $request, RecipeMarketListing $listing)
+    {
+        Gate::authorize('submit', $listing);
+        $data = $request->validate(['consent_version' => ['required', 'string', 'max:50'], 'items' => ['required', 'array'], 'items.*' => ['boolean']]);
+
+        return $this->idempotent($request, IdempotencyOperation::MarketConsent, 'RECIPE_MARKET_CONSENT', $listing->id, fn () => ['data' => $this->service->recordConsent($listing, $data['items'] + ['consent_version' => $data['consent_version']], $request->user())]);
+    }
+
+    public function consents(Request $request, RecipeMarketListing $listing)
+    {
+        Gate::authorize('view', $listing);
+
+        return ['data' => $this->service->consents($listing, $request->user())];
+    }
+
+    public function profile(Request $request)
+    {
+        $data = $request->validate(['display_name' => ['required', 'string', 'max:100'], 'bio' => ['nullable', 'string', 'max:2000'], 'icon_identifier' => ['nullable', 'string', 'max:255']]);
+
+        return $this->idempotent($request, IdempotencyOperation::MarketConsent, 'RECIPE_MARKET_PROFILE', $request->user()->id, fn () => ['data' => $this->service->updateProfile($data, $request->user())]);
+    }
+
+    public function profileStatus(Request $request)
+    {
+        $data = $request->validate(['status' => ['required', 'in:ACTIVE,SUSPENDED,DISABLED,DELETED,WITHDRAWN'], 'reason' => ['required', 'string', 'max:4000']]);
+
+        return $this->idempotent($request, IdempotencyOperation::MarketConsent, 'RECIPE_MARKET_PROFILE', $request->user()->id, fn () => ['data' => $this->service->changeProfileStatus($data['status'], $data['reason'], $request->user())]);
+    }
+
+    public function storeReport(Request $request, RecipeMarketListing $listing)
+    {
+        $data = $request->validate(['category' => ['required', 'in:RIGHTS,FOOD_SAFETY,ALLERGEN,HEALTH_CLAIM,ABUSE,IMPERSONATION,OTHER'], 'description' => ['required', 'string', 'max:10000'], 'claimed_rights_holder' => ['nullable', 'string', 'max:500'], 'priority' => ['sometimes', 'in:NORMAL,HIGH,URGENT']]);
+
+        return $this->idempotent($request, IdempotencyOperation::MarketReport, 'RECIPE_MARKET_REPORT', null, fn () => ['data' => $this->service->report($listing, $data, $request->user())]);
+    }
+
+    public function reports(Request $request)
+    {
+        Gate::authorize('marketOperate', RecipeMarketListing::class);
+        $data = $request->validate(['status' => ['sometimes', 'in:OPEN,UNDER_REVIEW,ACTION_REQUIRED,RESOLVED,REJECTED,DUPLICATE']]);
+
+        return ['data' => $this->service->reports($data)->paginate(50)];
+    }
+
+    public function resolveReport(Request $request, RecipeMarketReport $report)
+    {
+        Gate::authorize('marketOperate', RecipeMarketListing::class);
+        $data = $request->validate(['status' => ['required', 'in:UNDER_REVIEW,ACTION_REQUIRED,RESOLVED,REJECTED,DUPLICATE'], 'assigned_to' => ['nullable', 'integer', 'exists:users,id'], 'investigation_result' => ['nullable', 'string', 'max:10000'], 'action' => ['nullable', 'string', 'max:4000'], 'note' => ['nullable', 'string', 'max:4000']]);
+
+        return $this->idempotent($request, IdempotencyOperation::MarketReportResolve, 'RECIPE_MARKET_REPORT', $report->id, fn () => ['data' => $this->service->resolveReport($report, $data, $request->user())]);
+    }
+
+    public function storeAppeal(Request $request, RecipeMarketListing $listing)
+    {
+        Gate::authorize('submit', $listing);
+        $data = $request->validate(['claim' => ['required', 'string', 'max:10000'], 'materials' => ['nullable', 'array']]);
+
+        return $this->idempotent($request, IdempotencyOperation::MarketListingAppeal, 'RECIPE_MARKET_APPEAL', null, fn () => ['data' => $this->service->appeal($listing, $data, $request->user())]);
+    }
+
+    public function reviewAppeal(Request $request, RecipeMarketAppeal $appeal)
+    {
+        Gate::authorize('marketOperate', RecipeMarketListing::class);
+        $data = $request->validate(['status' => ['required', 'in:ACCEPTED,PARTIALLY_ACCEPTED,REJECTED,WITHDRAWN'], 'reason' => ['required', 'string', 'max:4000']]);
+
+        return $this->idempotent($request, IdempotencyOperation::MarketAppealReview, 'RECIPE_MARKET_APPEAL', $appeal->id, fn () => ['data' => $this->service->reviewAppeal($appeal, $data, $request->user())]);
+    }
+
+    public function reopen(Request $request, RecipeMarketListing $listing)
+    {
+        Gate::authorize('publish', $listing);
+
+        return $this->idempotent($request, IdempotencyOperation::MarketListingReopen, 'RECIPE_MARKET_LISTING', $listing->id, fn () => ['data' => $this->service->reopen($listing, $request->user())]);
     }
 
     public function review(Request $request, RecipeMarketListing $listing)
@@ -151,7 +228,7 @@ class RecipeMarketController extends Controller
             'published_at' => $listing->published_at,
             'recipe' => $listing->recipe ? ['id' => $listing->recipe->id, 'name' => $listing->recipe->name, 'description' => $listing->recipe->description] : null,
             'recipe_version' => $listing->recipeVersion ? ['id' => $listing->recipeVersion->id, 'version_no' => $listing->recipeVersion->version_no, 'items' => $listing->recipeVersion->items->map(fn ($item) => ['ingredient_id' => $item->ingredient_id, 'ingredient_name' => $item->ingredient?->name, 'quantity' => $item->quantity, 'unit' => $item->unit ?? null])->values()] : null,
-            'owner' => $listing->owner ? ['display_name' => $listing->owner->display_name] : null,
+            'owner' => $listing->owner ? ['display_name' => $listing->owner->marketProfile?->display_name ?? $listing->owner->display_name, 'bio' => $listing->owner->marketProfile?->bio, 'icon_identifier' => $listing->owner->marketProfile?->icon_identifier, 'listing_count' => RecipeMarketListing::query()->where('owner_user_id', $listing->owner->id)->where('status', 'PUBLIC')->count()] : null,
         ];
     }
 }

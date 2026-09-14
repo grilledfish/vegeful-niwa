@@ -367,3 +367,17 @@
 - Test: `Ticket027RecipeMarketPublicationTest`を追加し、申請・審査・公開、未承認公開拒否、自己審査拒否、所有整合性、ARCHIVED復活拒否、LINK token秘匿・停止を検証した。
 - 実行結果: PostgreSQL全266 tests / 1392 assertions、SQLite全266 tests / 1392 assertionsが成功。Pint 278 files、`npm run build`、`git diff --check`も成功した。
 - 未解決事項: 権利同意・通報・異議申立て（028）、画像処理（029）、取得・注文・販売snapshot（030）は未実装。`docs/recipe-market-roadmap.md`は引き続きリポジトリに存在しない。
+
+## 2026-09-14 — Ticket 028 指示書: 権利同意・通報・停止・異議申立て
+
+- `docs/ticket-028.md`を追加した。Ticket 027の公開状態・審査・Policyを前提に、権利同意、公開プロフィール、作者無効化、通報、停止、異議申立ての実装範囲を定義した。
+- 同意version、対象RecipeVersion、通報・停止・異議申立ての履歴、自己審査禁止、公開Resourceの個人情報境界、transaction / AuditLog / Idempotencyの受入条件を明記した。
+- 画像アップロード・検査・配信はTicket 029、取得・注文・販売snapshotはTicket 030、著作権移転・報酬・フォーク・公式商品化は別途承認後とした。今回はアプリケーションコード・migration・既存APIを変更していない。
+
+## 2026-09-14 — Ticket 028: 権利同意・通報・停止・異議申立て
+
+- Migration / Model: 公開プロフィール、Listing・RecipeVersion単位の同意履歴、通報と対応履歴、異議申立てを追加した。既存の取得・販売・在庫・原価テーブルは変更していない。
+- Backend / API: 同意記録・確認、プロフィール更新・作者状態変更、通報受付・調査対応、Listing停止後の再審査準備、異議申立て・判断のAPIとServiceを追加した。未処理通報と未処理異議申立ての重複を拒否する。
+- Privacy / public query: 公開queryは無効作者、SUSPENDED / ARCHIVED Listingを除外し、公開プロフィールResourceは表示名・紹介文・アイコン識別子・公開Listing数だけを返す。token、login ID、連絡先、内部User ID、通報者情報は公開しない。
+- Transaction / Audit / Idempotency: 状態変更、同意、通報、異議申立ては行ロック・transaction・既存Idempotency基盤・AuditLogを利用する。作者無効化時は既存Listingを物理削除せずSUSPENDEDへ遷移する。
+- Test / quality: Ticket 027回帰4 tests / 21 assertions、全テスト266 tests / 1392 assertions、Pint 284 files、migration、npm build、git diff --checkを実行した。Ticket 028専用Feature Testは今後追加する。
