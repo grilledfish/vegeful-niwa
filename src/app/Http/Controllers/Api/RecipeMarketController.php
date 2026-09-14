@@ -8,17 +8,20 @@ use App\Http\Controllers\Controller;
 use App\Models\Recipe;
 use App\Models\RecipeAcquisition;
 use App\Models\RecipeMarketAppeal;
+use App\Models\RecipeMarketImage;
 use App\Models\RecipeMarketListing;
 use App\Models\RecipeMarketReport;
 use App\Services\AuditLogService;
+use App\Services\RecipeMarketImageService;
 use App\Services\RecipeMarketService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 
 class RecipeMarketController extends Controller
 {
-    public function __construct(private readonly RecipeMarketService $service) {}
+    public function __construct(private readonly RecipeMarketService $service, private readonly RecipeMarketImageService $images) {}
 
     public function index(Request $request)
     {
@@ -98,6 +101,64 @@ class RecipeMarketController extends Controller
         $data = $request->validate(['status' => ['required', 'in:ACTIVE,SUSPENDED,DISABLED,DELETED,WITHDRAWN'], 'reason' => ['required', 'string', 'max:4000']]);
 
         return $this->idempotent($request, IdempotencyOperation::MarketConsent, 'RECIPE_MARKET_PROFILE', $request->user()->id, fn () => ['data' => $this->service->changeProfileStatus($data['status'], $data['reason'], $request->user())]);
+    }
+
+    public function storeImage(Request $request, RecipeMarketListing $listing)
+    {
+        Gate::authorize('uploadImage', $listing);
+        $request->validate(['image' => ['required', 'file', 'max:10240']]);
+
+        return $this->idempotent($request, IdempotencyOperation::MarketImageUpload, 'RECIPE_MARKET_IMAGE', $listing->id, fn () => ['data' => $this->images->uploadListing($listing, $request->file('image'), $request->user())]);
+    }
+
+    public function listingImages(Request $request, RecipeMarketListing $listing)
+    {
+        Gate::authorize('viewImage', $listing);
+
+        return ['data' => $this->images->listingImages($listing, $request->user())];
+    }
+
+    public function updateImage(Request $request, RecipeMarketImage $image)
+    {
+        Gate::authorize('updateImage', $image);
+        $data = $request->validate(['sort_order' => ['sometimes', 'integer', 'min:0', 'max:4'], 'is_primary' => ['sometimes', 'boolean']]);
+
+        return $this->idempotent($request, IdempotencyOperation::MarketImageUpdate, 'RECIPE_MARKET_IMAGE', $image->id, fn () => ['data' => $this->images->update($image, $data, $request->user())]);
+    }
+
+    public function deleteImage(Request $request, RecipeMarketImage $image)
+    {
+        Gate::authorize('deleteImage', $image);
+
+        return $this->idempotent($request, IdempotencyOperation::MarketImageDelete, 'RECIPE_MARKET_IMAGE', $image->id, fn () => ['data' => $this->images->revoke($image, $request->user())]);
+    }
+
+    public function imageUrl(Request $request, RecipeMarketImage $image)
+    {
+        Gate::authorize('issueImageUrl', $image);
+        $data = $request->validate(['variant' => ['sometimes', 'in:display,thumbnail']]);
+
+        return ['data' => ['url' => $this->images->issueUrl($image, $data['variant'] ?? 'display'), 'expires_in' => 300]];
+    }
+
+    public function publicImageUrl(Request $request, RecipeMarketImage $image)
+    {
+        Gate::authorize('issueImageUrl', $image);
+        $data = $request->validate(['variant' => ['sometimes', 'in:display,thumbnail']]);
+
+        return ['data' => ['url' => $this->images->issueUrl($image, $data['variant'] ?? 'display'), 'expires_in' => 300]];
+    }
+
+    public function streamImage(Request $request, RecipeMarketImage $image, string $variant)
+    {
+        return $this->images->stream($image, $variant);
+    }
+
+    public function storeProfileImage(Request $request)
+    {
+        $request->validate(['image' => ['required', 'file', 'max:10240']]);
+
+        return $this->idempotent($request, IdempotencyOperation::MarketProfileImageUpload, 'RECIPE_MARKET_PROFILE', $request->user()->id, fn () => ['data' => $this->images->uploadProfile($request->file('image'), $request->user())]);
     }
 
     public function storeReport(Request $request, RecipeMarketListing $listing)
@@ -229,6 +290,7 @@ class RecipeMarketController extends Controller
             'recipe' => $listing->recipe ? ['id' => $listing->recipe->id, 'name' => $listing->recipe->name, 'description' => $listing->recipe->description] : null,
             'recipe_version' => $listing->recipeVersion ? ['id' => $listing->recipeVersion->id, 'version_no' => $listing->recipeVersion->version_no, 'items' => $listing->recipeVersion->items->map(fn ($item) => ['ingredient_id' => $item->ingredient_id, 'ingredient_name' => $item->ingredient?->name, 'quantity' => $item->quantity, 'unit' => $item->unit ?? null])->values()] : null,
             'owner' => $listing->owner ? ['display_name' => $listing->owner->marketProfile?->display_name ?? $listing->owner->display_name, 'bio' => $listing->owner->marketProfile?->bio, 'icon_identifier' => $listing->owner->marketProfile?->icon_identifier, 'listing_count' => RecipeMarketListing::query()->where('owner_user_id', $listing->owner->id)->where('status', 'PUBLIC')->count()] : null,
+            'images' => $listing->relationLoaded('images') ? $listing->images->map(fn (RecipeMarketImage $image) => ['public_identifier' => $image->public_identifier, 'is_primary' => $image->is_primary, 'sort_order' => $image->sort_order, 'url' => URL::temporarySignedRoute('recipe-market.image.file', now()->addMinutes(5), ['image' => $image->id, 'variant' => 'display']), 'thumbnail_url' => URL::temporarySignedRoute('recipe-market.image.file', now()->addMinutes(5), ['image' => $image->id, 'variant' => 'thumbnail'])])->values() : [],
         ];
     }
 }

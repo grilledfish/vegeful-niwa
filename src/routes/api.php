@@ -94,6 +94,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('reward-redemptions/{redemption}/use', [RewardController::class, 'markUsed']);
     Route::post('reward-redemptions/{redemption}/cancel', [RewardController::class, 'cancel']);
     Route::get('recipe-market', [RecipeMarketController::class, 'index']);
+    Route::get('recipe-market/images/{image}/file/{variant}', [RecipeMarketController::class, 'streamImage'])->name('recipe-market.image.file')->middleware('signed');
     Route::get('recipe-market/reports', [RecipeMarketController::class, 'reports']);
     Route::post('recipe-market/reports/{report}/resolve', [RecipeMarketController::class, 'resolveReport']);
     Route::post('recipe-market/appeals/{appeal}/review', [RecipeMarketController::class, 'reviewAppeal']);
@@ -108,7 +109,14 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('recipe-market/{listing}/consents', [RecipeMarketController::class, 'storeConsent']);
     Route::get('recipe-market/{listing}/consents', [RecipeMarketController::class, 'consents']);
     Route::post('recipe-market/{listing}/reports', [RecipeMarketController::class, 'storeReport']);
+    Route::post('recipe-market/{listing}/images', [RecipeMarketController::class, 'storeImage']);
+    Route::get('recipe-market/{listing}/images', [RecipeMarketController::class, 'listingImages']);
     Route::post('recipe-market/{listing}/appeals', [RecipeMarketController::class, 'storeAppeal']);
+    Route::get('recipe-market/images/{image}/url', [RecipeMarketController::class, 'imageUrl']);
+    Route::get('recipe-market/images/{image}/public-url', [RecipeMarketController::class, 'publicImageUrl']);
+    Route::put('recipe-market/images/{image}', [RecipeMarketController::class, 'updateImage']);
+    Route::delete('recipe-market/images/{image}', [RecipeMarketController::class, 'deleteImage']);
+    Route::post('me/market-profile/image', [RecipeMarketController::class, 'storeProfileImage']);
     Route::post('recipe-market/{listing}/review', [RecipeMarketController::class, 'review']);
     Route::post('recipe-market/{listing}/unpublish', [RecipeMarketController::class, 'unpublish']);
     Route::post('recipe-market/{listing}/suspend', [RecipeMarketController::class, 'suspend']);

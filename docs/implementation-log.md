@@ -374,6 +374,21 @@
 - 同意version、対象RecipeVersion、通報・停止・異議申立ての履歴、自己審査禁止、公開Resourceの個人情報境界、transaction / AuditLog / Idempotencyの受入条件を明記した。
 - 画像アップロード・検査・配信はTicket 029、取得・注文・販売snapshotはTicket 030、著作権移転・報酬・フォーク・公式商品化は別途承認後とした。今回はアプリケーションコード・migration・既存APIを変更していない。
 
+## 2026-09-14 — Ticket 029 指示書: レシピマーケット画像アップロード・検査・配信
+
+- docs/ticket-029.mdを追加した。Ticket 027・028の公開状態、同意、作者状態、停止、異議申立てを前提に、画像の非公開Storage保存、MIME・実体検査、EXIF除去、正規化、サムネイル、短期署名URL配信の責務を定義した。
+- 最大5枚、1ファイル10MB、長辺4096px、JPEG / PNG / WebPを初期条件として記載した。画像バイナリ、署名URL、Storage内部key、secret、個人情報はDB・AuditLog・通常ログへ保存しない境界を明記した。
+- 取得・注文・販売への画像snapshotはTicket 030、フォーク・報酬・売上分配・公式商品化は別承認Ticket、実装時の外部ウイルススキャナ・CDN・本番Storage契約は別途確認事項として引き継いだ。
+
+## 2026-09-14 — Ticket 029: レシピマーケット画像アップロード・検査・配信
+
+- Docker / Storage: PHPイメージへGD、JPEG、PNG、WebP対応を追加し、market-private非公開diskを設定した。公開rootへ画像を保存しない。
+- Schema / Model: recipe_market_imagesへListing / PROFILE画像、検査状態、正規化後MIME・サイズ・寸法・hash、表示画像・サムネイルStorage key、代表画像・並び順を保存するmigrationとModelを追加した。
+- Image service / API: 実体・MIME・サイズ・画素数・縦横比を検証し、GDで再エンコードしてメタデータを除去、表示画像とサムネイルを非公開Storageへ保存するServiceを追加した。Listing画像、プロフィール画像、一覧、更新、論理無効化、短期署名URL、署名済み画像配信APIを追加した。
+- Policy / privacy: READY画像かつPUBLIC / LINK、ACTIVE作者だけを配信対象とし、停止・アーカイブ・無効作者は404とした。Storage内部key、原ファイル名、EXIF、token、個人情報は公開Resource・ログへ返さない。
+- Test / quality: Ticket 029専用4 tests / 18 assertions、全回帰270 tests / 1410 assertions、Pint 289 files、migration、npm run build、git diff --checkが成功した。
+- 未決事項: 外部ウイルススキャナ、CDN、本番クラウドStorage、画像アクセス保存期間、Ticket 030の取引snapshotは後続へ引き継ぐ。
+
 ## 2026-09-14 — Ticket 028: 権利同意・通報・停止・異議申立て
 
 - Migration / Model: 公開プロフィール、Listing・RecipeVersion単位の同意履歴、通報と対応履歴、異議申立てを追加した。既存の取得・販売・在庫・原価テーブルは変更していない。

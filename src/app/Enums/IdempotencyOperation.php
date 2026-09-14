@@ -34,4 +34,8 @@ enum IdempotencyOperation: string
     case MarketListingAppeal = 'MARKET_LISTING_APPEAL';
     case MarketAppealReview = 'MARKET_APPEAL_REVIEW';
     case MarketListingReopen = 'MARKET_LISTING_REOPEN';
+    case MarketImageUpload = 'MARKET_IMAGE_UPLOAD';
+    case MarketImageUpdate = 'MARKET_IMAGE_UPDATE';
+    case MarketImageDelete = 'MARKET_IMAGE_DELETE';
+    case MarketProfileImageUpload = 'MARKET_PROFILE_IMAGE_UPLOAD';
 }

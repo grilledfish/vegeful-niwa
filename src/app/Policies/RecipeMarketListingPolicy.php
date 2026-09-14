@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Models\RecipeMarketImage;
 use App\Models\RecipeMarketListing;
 use App\Models\User;
 
@@ -15,6 +16,31 @@ class RecipeMarketListingPolicy
     public function marketOperate(User $user): bool
     {
         return $user->hasAnyRole(['ADMIN', 'OWNER', 'REVIEWER']);
+    }
+
+    public function viewImage(User $user, RecipeMarketListing $listing): bool
+    {
+        return $this->isPublic($listing) || $this->isOwnerOrManager($user, $listing) || $user->hasRole('REVIEWER');
+    }
+
+    public function uploadImage(User $user, RecipeMarketListing $listing): bool
+    {
+        return $this->isOwnerOrManager($user, $listing);
+    }
+
+    public function updateImage(User $user, RecipeMarketImage $image): bool
+    {
+        return $image->listing && $this->isOwnerOrManager($user, $image->listing);
+    }
+
+    public function deleteImage(User $user, RecipeMarketImage $image): bool
+    {
+        return $image->user_id === $user->id || $user->hasAnyRole(['ADMIN', 'OWNER']);
+    }
+
+    public function issueImageUrl(User $user, RecipeMarketImage $image): bool
+    {
+        return $image->listing && ($this->isPublic($image->listing) || $this->isOwnerOrManager($user, $image->listing) || $user->hasRole('REVIEWER'));
     }
 
     public function view(User $user, RecipeMarketListing $listing): bool

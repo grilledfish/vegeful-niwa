@@ -38,4 +38,8 @@ enum AuditAction: string
     case MarketListingReopen = 'MARKET_LISTING_REOPEN';
     case MarketAppeal = 'MARKET_APPEAL';
     case MarketAppealReview = 'MARKET_APPEAL_REVIEW';
+    case MarketImageUpload = 'MARKET_IMAGE_UPLOAD';
+    case MarketImageUpdate = 'MARKET_IMAGE_UPDATE';
+    case MarketImageDelete = 'MARKET_IMAGE_DELETE';
+    case MarketImageReject = 'MARKET_IMAGE_REJECT';
 }

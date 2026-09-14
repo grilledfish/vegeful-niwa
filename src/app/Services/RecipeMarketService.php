@@ -24,7 +24,7 @@ class RecipeMarketService
     public function publicQuery(): Builder
     {
         return RecipeMarketListing::query()
-            ->with(['recipe', 'recipeVersion.items.ingredient', 'owner.marketProfile'])
+            ->with(['recipe', 'recipeVersion.items.ingredient', 'owner.marketProfile', 'images' => fn (Builder $query) => $query->where('status', 'READY')->orderBy('sort_order')])
             ->whereIn('status', ['PUBLIC', 'PUBLISHED'])
             ->whereHas('owner', fn (Builder $query) => $query->where('status', 'ACTIVE')->whereDoesntHave('marketProfile', fn (Builder $profile) => $profile->whereIn('status', ['SUSPENDED', 'DISABLED', 'DELETED', 'WITHDRAWN'])))
             ->where(function (Builder $query): void {
