@@ -389,6 +389,12 @@
 - Test / quality: Ticket 029専用4 tests / 18 assertions、全回帰270 tests / 1410 assertions、Pint 289 files、migration、npm run build、git diff --checkが成功した。
 - 未決事項: 外部ウイルススキャナ、CDN、本番クラウドStorage、画像アクセス保存期間、Ticket 030の取引snapshotは後続へ引き継ぐ。
 
+## 2026-09-14 — Ticket 030 指示書: 取得・注文・販売へのマーケットsnapshot連携
+
+- docs/ticket-030.mdを追加した。Ticket 025〜029の取得、公開、同意、作者状態、画像配信を前提に、取得・注文・販売用途ごとの作者・レシピ・画像snapshot、現在状態の再確認、取消・冪等性・監査境界を定義した。
+- 既存のポイント台帳、決済、SaleItemCost、StockMovement、原価、粗利、Sale取消の正本を変更しないこと、取得はポイント購入ではないこと、token・署名URL・Storage内部key・連絡先をsnapshotへ保存しないことを明記した。
+- 既存注文モデルの有無を確認してから実装し、未存在の場合に新しい決済・注文状態を独断で導入しない方針とした。フォーク、報酬、売上分配、公式商品化は対象外として後続へ引き継いだ。
+
 ## 2026-09-14 — Ticket 028: 権利同意・通報・停止・異議申立て
 
 - Migration / Model: 公開プロフィール、Listing・RecipeVersion単位の同意履歴、通報と対応履歴、異議申立てを追加した。既存の取得・販売・在庫・原価テーブルは変更していない。
