@@ -405,6 +405,7 @@
 
 ## 2026-09-14 — Ticket 030: 取得・販売へのマーケットsnapshot連携
 
+- Phase 02正式ロードマップとしてdocs/recipe-market-roadmap.mdを追加し、Ticket 025〜030の範囲、完了条件、対象外、承認待ち事項を明文化した。
 - Migration / Model: \`recipe_acquisitions\`へsnapshot version・JSON、\`sale_items\`へマーケットListing参照・販売snapshot JSONを追加した。既存の取得一意制約、SaleItemCost、StockMovement、原価・粗利の正本は変更していない。
 - Acquisition: 取得時にListing、RecipeVersion・材料、作者公開プロフィール、READY画像の表示snapshotを同一transactionで保存し、再取得時は既存記録とsnapshotを返す。取得時のポイント台帳は変更しない。
 - Sale: 取得済み顧客だけがマーケットListingをSaleItemへ指定でき、追加・更新・確定時に公開状態、作者状態、RecipeVersion整合性、取得資格を再確認する。確定transaction内で販売snapshotを固定し、取消後も元snapshotを保持する。

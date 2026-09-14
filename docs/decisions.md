@@ -448,7 +448,7 @@
 - CUSTOMER / CREATORは既存業務roleへ直ちに追加せず、既存USERを基底とするcapability / profileで扱い、API Policy / Gateを認可の正本とする。
 - LINK tokenは暗号学的乱数から生成し、DBにはhashのみ保存する。再発行時は旧tokenを無効化し、token平文をログ・AuditLog・エラー応答へ出力しない。
 - 申請、審査、公開、停止、再公開等は行ロック、状態再確認、Idempotency-Key、AuditLogを組み合わせ、業務更新と監査記録を同一transactionへ含める。
-- `docs/recipe-market-roadmap.md`が現リポジトリに存在しないため、本TicketはTicket 026の決定表と既存025実装を直接の入力資料とする。ロードマップの内容と矛盾が判明した場合は、実装前に差分を再確認する。
+- `docs/recipe-market-roadmap.md`をPhase 02の正式ロードマップとして追加した。以後は本書、各Ticket指示書、ADRを入力資料とし、矛盾が判明した場合は重要事項を独断で確定せず差分を再確認する。
 - 法務・食品表示・画像・退会後の権利処理、フォーク、報酬・売上分配は本Ticketで確定せず、Ticket 028以降または別Ticketへ引き継ぐ。
 
 ## ADR-035: Ticket 028 権利同意・通報・停止・異議申立ての実装境界
@@ -458,4 +458,4 @@
 - 通報受付だけで自動停止せず、権利侵害、食品安全、明確な規約違反等の根拠と許可された運用者の判断を必要とする。停止・異議申立て・再公開は履歴、AuditLog、Idempotency、transactionで追跡する。
 - 公開プロフィールは表示名、紹介文、アイコン識別子、公開レシピ数を最小項目とし、login ID、連絡先、内部User ID、token、監査内部情報を公開しない。
 - 作者無効化後は新規公開・取得を停止するが、既存の取得・確定取引・監査を物理削除しない。過去の表示snapshot追加はTicket 030の責務とする。
-- `docs/recipe-market-roadmap.md`が存在しないため、Ticket 028もTicket 026の決定表、ADR-034、Ticket 027実装を直接の入力資料とする。ロードマップと矛盾する場合は実装前に差分を確認する。
+- `docs/recipe-market-roadmap.md`をPhase 02の正式ロードマップとして参照する。ロードマップとTicket 028の未決事項に矛盾がある場合は、承認記録を更新してから実装する。
