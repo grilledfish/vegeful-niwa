@@ -59,4 +59,12 @@ class CustomerOrderController extends Controller
 
         return $this->idempotent($request, IdempotencyOperation::CustomerOrderStatusUpdate, 'CUSTOMER_ORDER', $customerOrder->id, fn () => new CustomerOrderResource($this->fulfillmentService->transition($customerOrder, CustomerOrderStatus::from($data['status']), $data['version'], $request->user())));
     }
+
+    public function cancel(Request $request, CustomerOrder $customerOrder): Response
+    {
+        Gate::authorize('view', $customerOrder);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:1000'], 'version' => ['required', 'integer', 'min:1']]);
+
+        return $this->idempotent($request, IdempotencyOperation::CustomerOrderCancel, 'CUSTOMER_ORDER', $customerOrder->id, fn () => new CustomerOrderResource($this->fulfillmentService->cancel($customerOrder, $data['reason'], $data['version'], $request->user())));
+    }
 }

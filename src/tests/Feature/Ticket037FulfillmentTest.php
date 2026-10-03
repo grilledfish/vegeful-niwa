@@ -65,6 +65,21 @@ class Ticket037FulfillmentTest extends TestCase
         $this->assertSame(CustomerOrderStatus::Completed, $order->fresh()->status);
     }
 
+    public function test_cancellation_refunds_reverses_sale_and_releases_slot_once(): void
+    {
+        [$order, $operator] = $this->paidOrder();
+        $this->actingAs($operator)->postJson("/api/customer-orders/{$order->id}/accept", [], ['Idempotency-Key' => 'accept-refund'])->assertOk();
+        $payload = ['reason' => '顧客都合', 'version' => 2];
+        $headers = ['Idempotency-Key' => 'refund-order'];
+        $this->actingAs($operator)->postJson("/api/customer-orders/{$order->id}/cancel", $payload, $headers)->assertOk()->assertJsonPath('data.status', 'REFUNDED');
+        $this->actingAs($operator)->postJson("/api/customer-orders/{$order->id}/cancel", $payload, $headers)->assertOk()->assertHeader('Idempotency-Replayed', 'true');
+        $this->assertDatabaseCount('refunds', 1);
+        $this->assertDatabaseHas('payments', ['customer_order_id' => $order->id, 'status' => 'REFUNDED']);
+        $this->assertDatabaseHas('sales', ['id' => $order->fresh()->sale_id, 'status' => 'CANCELLED']);
+        $this->assertSame(0, $order->pickupSlot->fresh()->reserved_count);
+        $this->assertDatabaseCount('stock_movements', 3);
+    }
+
     private function paidOrder(): array
     {
         $customer = $this->user('USER');

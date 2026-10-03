@@ -466,3 +466,9 @@
 - 店舗操作はADMIN / OWNERのみとし、`PAID → ACCEPTED → PREPARING → READY → COMPLETED`の順方向状態遷移を実装した。
 - 注文versionによる楽観lock、各状態時刻、AuditLogを追加し、状態飛ばしと古い画面からの更新を拒否する。
 - Docker検証: PostgreSQL migration成功、専用2 tests / 24 assertions、全302 tests / 1600 assertions成功、Pint 353 files成功（1ファイルを整形）、`npm run build`成功。
+
+# Ticket 038 注文取消・全額返金・決済照合（2026-10-03、完了）
+
+- PAYMENT_PENDING / PAID / ACCEPTEDのみ取消可能とし、調理開始後の自動取消を拒否する。取消理由、操作者、時刻を保持する。
+- 決済済みはMock全額返金履歴を作成し、受付済みは既存SaleServiceでSale・ポイント・在庫を逆仕訳し、受取枠を解放する。すべてを同一transactionとIdempotency-Keyで保護する。
+- ADMIN / OWNER向けに期限切れ、注文・決済状態不一致、返金不一致、Sale欠落を照会するAPIを追加した。部分返金と返金取消は対象外。

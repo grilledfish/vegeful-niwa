@@ -27,6 +27,8 @@ class CustomerOrderResource extends JsonResource
             'preparing_at' => $this->preparing_at?->toIso8601String(),
             'ready_at' => $this->ready_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
+            'cancelled_at' => $this->cancelled_at?->toIso8601String(),
+            'cancellation_reason' => $this->cancellation_reason,
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($item) => [
                 'id' => $item->id,
                 'product_id' => $item->product_id,
