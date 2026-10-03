@@ -472,3 +472,10 @@
 - PAYMENT_PENDING / PAID / ACCEPTEDのみ取消可能とし、調理開始後の自動取消を拒否する。取消理由、操作者、時刻を保持する。
 - 決済済みはMock全額返金履歴を作成し、受付済みは既存SaleServiceでSale・ポイント・在庫を逆仕訳し、受取枠を解放する。すべてを同一transactionとIdempotency-Keyで保護する。
 - ADMIN / OWNER向けに期限切れ、注文・決済状態不一致、返金不一致、Sale欠落を照会するAPIを追加した。部分返金と返金取消は対象外。
+
+# Ticket 039 モバイル運用コンソール（2026-10-03、完了）
+
+- S30向けに対応中スマホ注文、決済異常、負在庫、安全在庫以下のKPIと、買付・入荷・販売・棚卸・廃棄の未確定キューを返すAPIを追加した。
+- Vueにレスポンシブなモバイル運用画面を追加し、既存の日次運用、在庫警告、レシピ、監査ログ、各業務画面へ導線を提供する。コンソール専用の更新APIは作成していない。
+- 参照はADMIN / OWNER / REVIEWERに限定し、既存テーブルと在庫集計Serviceを正本として再利用した。
+- Docker検証: 専用1 test / 6 assertions、全304 tests / 1617 assertions成功、Pint 358 files成功、`npm run build`成功、`git diff --check`成功。

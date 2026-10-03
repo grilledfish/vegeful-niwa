@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\InventoryAdjustmentController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\InventoryCountController;
 use App\Http\Controllers\Api\InventoryDashboardController;
+use App\Http\Controllers\Api\MobileOperationsController;
 use App\Http\Controllers\Api\OrderRecommendationController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PaymentReconciliationController;
@@ -49,6 +50,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('customer-orders/{customerOrder}/payment-session', [PaymentController::class, 'createSession']);
     Route::get('customer-orders/{customerOrder}/payment', [PaymentController::class, 'show']);
     Route::get('payment-reconciliation', PaymentReconciliationController::class);
+    Route::get('mobile-operations', MobileOperationsController::class);
     Route::post('direct-purchases', [DirectPurchaseController::class, 'store']);
     Route::get('procurement-dashboard', ProcurementDashboardController::class);
     Route::get('dashboard/sales-summary', [DashboardController::class, 'summary']);
