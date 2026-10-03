@@ -43,4 +43,6 @@ enum IdempotencyOperation: string
     case PurchaseFaxMarkSent = 'PURCHASE_FAX_MARK_SENT';
     case DirectPurchaseRecord = 'DIRECT_PURCHASE_RECORD';
     case CustomerOrderCreate = 'CUSTOMER_ORDER_CREATE';
+    case CustomerOrderAccept = 'CUSTOMER_ORDER_ACCEPT';
+    case CustomerOrderStatusUpdate = 'CUSTOMER_ORDER_STATUS_UPDATE';
 }

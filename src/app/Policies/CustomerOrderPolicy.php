@@ -21,4 +21,9 @@ class CustomerOrderPolicy
     {
         return $user->hasAnyRole(['USER', 'ADMIN', 'OWNER']);
     }
+
+    public function fulfill(User $user): bool
+    {
+        return $user->hasAnyRole(['ADMIN', 'OWNER']);
+    }
 }

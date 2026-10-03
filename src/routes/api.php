@@ -42,6 +42,8 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('stores', [StorePickupController::class, 'stores']);
     Route::get('stores/{store}/pickup-slots', [StorePickupController::class, 'slots']);
     Route::apiResource('customer-orders', CustomerOrderController::class)->only(['index', 'store', 'show']);
+    Route::post('customer-orders/{customerOrder}/accept', [CustomerOrderController::class, 'accept']);
+    Route::post('customer-orders/{customerOrder}/status', [CustomerOrderController::class, 'updateStatus']);
     Route::post('customer-orders/{customerOrder}/payment-session', [PaymentController::class, 'createSession']);
     Route::get('customer-orders/{customerOrder}/payment', [PaymentController::class, 'show']);
     Route::post('direct-purchases', [DirectPurchaseController::class, 'store']);

@@ -459,3 +459,10 @@
 - 決済セッション作成、決済参照、Mock Webhook APIを追加した。`CAPTURED`と注文`PAID`はHMAC署名済みWebhookだけが同一transactionで確定する。
 - 無効署名、金額・通貨不一致、決済期限切れ、二重セッション、同一event再送と異なるpayloadの衝突を検証する。
 - Docker検証: PostgreSQL migration成功、専用2 tests / 14 assertions、全300 tests / 1576 assertions成功、Pint 349 files成功。
+
+# Ticket 037 注文の販売確定・店舗受付・調理状態（2026-10-03、完了）
+
+- PAID注文の店舗受付時に、既存Sale / SaleItemとSaleServiceの原価snapshot・StockMovement・ポイント連携を同一transactionで実行する。`customer_orders.sale_id`のUNIQUE制約と行lock、Idempotency-Keyで二重販売・二重在庫払出を防止した。
+- 店舗操作はADMIN / OWNERのみとし、`PAID → ACCEPTED → PREPARING → READY → COMPLETED`の順方向状態遷移を実装した。
+- 注文versionによる楽観lock、各状態時刻、AuditLogを追加し、状態飛ばしと古い画面からの更新を拒否する。
+- Docker検証: PostgreSQL migration成功、専用2 tests / 24 assertions、全302 tests / 1600 assertions成功、Pint 353 files成功（1ファイルを整形）、`npm run build`成功。

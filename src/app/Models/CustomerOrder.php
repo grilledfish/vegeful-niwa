@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 
-#[Fillable(['order_no', 'user_id', 'store_id', 'pickup_slot_id', 'status', 'pickup_at', 'payment_expires_at', 'subtotal', 'tax_amount', 'total_amount', 'version'])]
+#[Fillable(['order_no', 'user_id', 'store_id', 'pickup_slot_id', 'sale_id', 'status', 'pickup_at', 'payment_expires_at', 'subtotal', 'tax_amount', 'total_amount', 'version', 'accepted_at', 'preparing_at', 'ready_at', 'completed_at'])]
 class CustomerOrder extends Model
 {
     public function user(): BelongsTo
@@ -37,8 +37,13 @@ class CustomerOrder extends Model
         return $this->hasOne(Payment::class);
     }
 
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(Sale::class);
+    }
+
     protected function casts(): array
     {
-        return ['status' => CustomerOrderStatus::class, 'pickup_at' => 'datetime', 'payment_expires_at' => 'datetime', 'subtotal' => 'decimal:2', 'tax_amount' => 'decimal:2', 'total_amount' => 'decimal:2', 'version' => 'integer'];
+        return ['status' => CustomerOrderStatus::class, 'pickup_at' => 'datetime', 'payment_expires_at' => 'datetime', 'subtotal' => 'decimal:2', 'tax_amount' => 'decimal:2', 'total_amount' => 'decimal:2', 'version' => 'integer', 'accepted_at' => 'datetime', 'preparing_at' => 'datetime', 'ready_at' => 'datetime', 'completed_at' => 'datetime'];
     }
 }
