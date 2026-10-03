@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AuditLogController;
+use App\Http\Controllers\Api\CustomerOrderController;
 use App\Http\Controllers\Api\DailyOperationsController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DirectPurchaseController;
@@ -28,12 +29,16 @@ use App\Http\Controllers\Api\ReorderSuggestionController;
 use App\Http\Controllers\Api\RewardController;
 use App\Http\Controllers\Api\SaleController;
 use App\Http\Controllers\Api\SaleItemController;
+use App\Http\Controllers\Api\StorePickupController;
 use App\Http\Controllers\Api\SupplierController;
 use App\Http\Controllers\Api\SupplierIngredientOrderSettingController;
 use App\Http\Controllers\Api\WasteController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth:sanctum')->group(function (): void {
+    Route::get('stores', [StorePickupController::class, 'stores']);
+    Route::get('stores/{store}/pickup-slots', [StorePickupController::class, 'slots']);
+    Route::apiResource('customer-orders', CustomerOrderController::class)->only(['index', 'store', 'show']);
     Route::post('direct-purchases', [DirectPurchaseController::class, 'store']);
     Route::get('procurement-dashboard', ProcurementDashboardController::class);
     Route::get('dashboard/sales-summary', [DashboardController::class, 'summary']);

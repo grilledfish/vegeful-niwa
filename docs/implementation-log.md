@@ -443,3 +443,11 @@
 - Vueに「買付・発注運用」画面を追加し、発注条件、夕方在庫/天気/需要入力、推奨承認、直接買付、仕入経路別KPI、アラート、FAX印刷/送信済みを集約した。Purchase画面に仕入経路検索とFAX帳票出力を追加した。
 - `npm run build`: 成功（Vite 8.2.2、28 modules transformed）。
 - Docker検証: PostgreSQL `migrate:fresh --seed --force`成功、全295 tests / 1534 assertions成功、Pint 328 files成功（10ファイルを整形）、`npm run build`成功、`git diff --check`成功。クリーンなテスト環境用に固定のテスト専用APP_KEYを追加した。
+
+# Ticket 035 スマホ注文仮登録・受取枠・注文snapshot（2026-10-03、完了）
+
+- `stores`、`pickup_slots`、`customer_orders`、`customer_order_items`を追加し、1店舗・店頭受取の注文仮登録基盤を実装した。仮注文は`PAYMENT_PENDING`、決済期限は15分後とする。
+- 受取枠の行lock、capacity検証、有効な店舗・商品・ACTIVE RecipeVersion・材料、ProductとRecipeの対応、`stock_movements` SUMの在庫を検証する。仮注文で在庫移動は作成しない。
+- 税込売価からBCMathで税抜小計と税額を算出し、商品、レシピ版、材料分量、移動平均原価、税率、売価、原価、粗利を注文明細にsnapshot保存する。アレルゲンは現行マスタがないため空配列とした。
+- 本人USERとADMIN / OWNERの参照境界、`Idempotency-Key`再送、AuditLog、トランザクションを実装した。決済、Sale確定、在庫払出、調理状態は後続Ticketとする。
+- Docker検証: PostgreSQL migration成功、専用3 tests / 28 assertions、全298 tests / 1562 assertions成功、Pint 341 files成功（3ファイルを整形）、`npm run build`成功、`git diff --check`成功。
