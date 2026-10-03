@@ -451,3 +451,11 @@
 - 税込売価からBCMathで税抜小計と税額を算出し、商品、レシピ版、材料分量、移動平均原価、税率、売価、原価、粗利を注文明細にsnapshot保存する。アレルゲンは現行マスタがないため空配列とした。
 - 本人USERとADMIN / OWNERの参照境界、`Idempotency-Key`再送、AuditLog、トランザクションを実装した。決済、Sale確定、在庫払出、調理状態は後続Ticketとする。
 - Docker検証: PostgreSQL migration成功、専用3 tests / 28 assertions、全298 tests / 1562 assertions成功、Pint 341 files成功（3ファイルを整形）、`npm run build`成功、`git diff --check`成功。
+
+# Ticket 036 決済抽象化・Mock決済・Webhook（2026-10-03、完了）
+
+- `PaymentGateway` interfaceと`MockPaymentGateway`を追加し、アプリケーションが実事業者SDKへ直接依存しない境界を作った。カード番号等はAPI・DBとも受け取らない。
+- `payments`と`payment_webhook_events`を追加し、注文ごとの決済一意制約、provider event ID一意制約、payload hashを保持する。
+- 決済セッション作成、決済参照、Mock Webhook APIを追加した。`CAPTURED`と注文`PAID`はHMAC署名済みWebhookだけが同一transactionで確定する。
+- 無効署名、金額・通貨不一致、決済期限切れ、二重セッション、同一event再送と異なるpayloadの衝突を検証する。
+- Docker検証: PostgreSQL migration成功、専用2 tests / 14 assertions、全300 tests / 1576 assertions成功、Pint 349 files成功。

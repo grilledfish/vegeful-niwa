@@ -2,12 +2,14 @@
 
 namespace App\Providers;
 
+use App\Contracts\PaymentGateway;
 use App\Models\User;
 use App\Policies\AuditLogPolicy;
 use App\Policies\DashboardPolicy;
 use App\Policies\InventoryDashboardPolicy;
 use App\Policies\PurchaseAnalysisPolicy;
 use App\Policies\ReorderSuggestionPolicy;
+use App\Services\MockPaymentGateway;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
@@ -18,7 +20,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->bind(PaymentGateway::class, MockPaymentGateway::class);
     }
 
     /**

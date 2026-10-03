@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\InventoryCountController;
 use App\Http\Controllers\Api\InventoryDashboardController;
 use App\Http\Controllers\Api\OrderRecommendationController;
+use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\PointController;
 use App\Http\Controllers\Api\ProcurementDashboardController;
 use App\Http\Controllers\Api\ProductController;
@@ -35,10 +36,14 @@ use App\Http\Controllers\Api\SupplierIngredientOrderSettingController;
 use App\Http\Controllers\Api\WasteController;
 use Illuminate\Support\Facades\Route;
 
+Route::post('payments/webhook/mock', [PaymentController::class, 'webhook']);
+
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('stores', [StorePickupController::class, 'stores']);
     Route::get('stores/{store}/pickup-slots', [StorePickupController::class, 'slots']);
     Route::apiResource('customer-orders', CustomerOrderController::class)->only(['index', 'store', 'show']);
+    Route::post('customer-orders/{customerOrder}/payment-session', [PaymentController::class, 'createSession']);
+    Route::get('customer-orders/{customerOrder}/payment', [PaymentController::class, 'show']);
     Route::post('direct-purchases', [DirectPurchaseController::class, 'store']);
     Route::get('procurement-dashboard', ProcurementDashboardController::class);
     Route::get('dashboard/sales-summary', [DashboardController::class, 'summary']);
