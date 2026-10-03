@@ -38,13 +38,21 @@ class ProcurementDashboardService
             $rows[] = ['type' => 'EVENING_STOCK_NOT_ENTERED', 'count' => 1, 'target_path' => '/order-recommendations'];
         }
         $proposed = OrderRecommendation::query()->where('status', OrderRecommendationStatus::Proposed)->count();
-        if ($proposed > 0) { $rows[] = ['type' => 'RECOMMENDATION_PENDING_APPROVAL', 'count' => $proposed, 'target_path' => '/order-recommendations']; }
+        if ($proposed > 0) {
+            $rows[] = ['type' => 'RECOMMENDATION_PENDING_APPROVAL', 'count' => $proposed, 'target_path' => '/order-recommendations'];
+        }
         $unsent = PurchaseFaxDocument::query()->where('status', 'GENERATED')->count();
-        if ($unsent > 0) { $rows[] = ['type' => 'FAX_NOT_SENT', 'count' => $unsent, 'target_path' => '/purchase-fax-documents']; }
+        if ($unsent > 0) {
+            $rows[] = ['type' => 'FAX_NOT_SENT', 'count' => $unsent, 'target_path' => '/purchase-fax-documents'];
+        }
         $overdue = Purchase::query()->whereIn('status', [PurchaseStatus::Ordered, PurchaseStatus::Partial])->whereDate('expected_date', '<', $today->toDateString())->count();
-        if ($overdue > 0) { $rows[] = ['type' => 'PURCHASE_OVERDUE', 'count' => $overdue, 'target_path' => '/purchases']; }
+        if ($overdue > 0) {
+            $rows[] = ['type' => 'PURCHASE_OVERDUE', 'count' => $overdue, 'target_path' => '/purchases'];
+        }
         $directOpen = Purchase::query()->where('source_type', PurchaseSourceType::DirectPurchase)->whereIn('status', [PurchaseStatus::Ordered, PurchaseStatus::Partial])->count();
-        if ($directOpen > 0) { $rows[] = ['type' => 'DIRECT_PURCHASE_NOT_ACCOUNTED', 'count' => $directOpen, 'target_path' => '/direct-purchases']; }
+        if ($directOpen > 0) {
+            $rows[] = ['type' => 'DIRECT_PURCHASE_NOT_ACCOUNTED', 'count' => $directOpen, 'target_path' => '/direct-purchases'];
+        }
 
         return $rows;
     }

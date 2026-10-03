@@ -119,19 +119,24 @@ class OrderRecommendationService
 
     private function rounded(string $raw, SupplierIngredientOrderSetting $setting): array
     {
-        if (bccomp($raw, '0.000', 3) === 0) { return ['0.000', '0.000']; }
+        if (bccomp($raw, '0.000', 3) === 0) {
+            return ['0.000', '0.000'];
+        }
         $base = bccomp($raw, $setting->minimum_order_quantity, 3) < 0 ? $setting->minimum_order_quantity : $raw;
         $base = bcmul($this->ceilQuotient($base, $setting->order_quantity_increment), $setting->order_quantity_increment, 3);
         if ($setting->order_unit_type === 'CASE') {
             $units = $this->ceilQuotient($base, $setting->units_per_case);
+
             return [bcmul($units, $setting->units_per_case, 3), bcadd($units, '0', 3)];
         }
+
         return [$base, $base];
     }
 
     private function ceilQuotient(string $value, string $divisor): string
     {
         $whole = bcdiv($value, $divisor, 0);
+
         return bccomp(bcmul($whole, $divisor, 3), $value, 3) < 0 ? bcadd($whole, '1', 0) : $whole;
     }
 
@@ -141,6 +146,7 @@ class OrderRecommendationService
         if ($locked->status !== OrderRecommendationStatus::Proposed) {
             throw ValidationException::withMessages(['status' => '提案中の発注推奨だけを変更できます。']);
         }
+
         return $locked;
     }
 

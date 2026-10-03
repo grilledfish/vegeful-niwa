@@ -37,7 +37,7 @@ class SupplierIngredientOrderSettingController extends Controller
             return $setting;
         });
 
-        return new SupplierIngredientOrderSettingResource($setting->load(['supplier', 'ingredient']));
+        return new SupplierIngredientOrderSettingResource($setting->refresh()->load(['supplier', 'ingredient']));
     }
 
     public function show(SupplierIngredientOrderSetting $orderSetting): SupplierIngredientOrderSettingResource

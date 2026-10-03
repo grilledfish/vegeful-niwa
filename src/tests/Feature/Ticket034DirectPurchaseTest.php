@@ -8,7 +8,6 @@ use App\Enums\StockMovementType;
 use App\Models\Ingredient;
 use App\Models\Purchase;
 use App\Models\PurchaseFaxDocument;
-use App\Models\Receipt;
 use App\Models\Role;
 use App\Models\StockMovement;
 use App\Models\Supplier;

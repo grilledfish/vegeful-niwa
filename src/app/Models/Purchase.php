@@ -2,17 +2,17 @@
 
 namespace App\Models;
 
-use App\Enums\PurchaseStatus;
 use App\Enums\PurchaseSourceType;
+use App\Enums\PurchaseStatus;
 use Database\Factories\PurchaseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 #[Fillable(['purchase_no', 'supplier_id', 'purchase_date', 'expected_date', 'status', 'source_type', 'ordered_at', 'purchased_at', 'total_amount', 'remarks', 'direct_purchase_reason', 'created_by', 'confirmed_by', 'confirmed_at', 'cancelled_by', 'cancelled_at', 'cancellation_reason'])]
 class Purchase extends Model

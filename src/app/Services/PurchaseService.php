@@ -3,8 +3,8 @@
 namespace App\Services;
 
 use App\Enums\AuditAction;
-use App\Enums\PurchaseStatus;
 use App\Enums\PurchaseSourceType;
+use App\Enums\PurchaseStatus;
 use App\Exceptions\PurchaseStateException;
 use App\Models\Purchase;
 use App\Models\User;

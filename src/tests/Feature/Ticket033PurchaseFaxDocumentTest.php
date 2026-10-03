@@ -36,7 +36,7 @@ class Ticket033PurchaseFaxDocumentTest extends TestCase
     private function purchase(PurchaseStatus $status = PurchaseStatus::Ordered, ?string $fax = '04-1234-5678'): Purchase
     {
         $supplier = Supplier::factory()->create(['fax_number' => $fax]);
-        $ingredient = Ingredient::factory()->create(['ingredient_code' => 'VEG-001', 'name' => 'トマト', 'base_unit' => '個']);
+        $ingredient = Ingredient::factory()->create(['name' => 'トマト', 'base_unit' => '個']);
         SupplierIngredientOrderSetting::query()->create([
             'supplier_id' => $supplier->id, 'ingredient_id' => $ingredient->id,
             'order_unit_type' => 'CASE', 'units_per_case' => '12.000',
