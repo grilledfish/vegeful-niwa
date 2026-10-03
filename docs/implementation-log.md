@@ -411,3 +411,34 @@
 - Sale: 取得済み顧客だけがマーケットListingをSaleItemへ指定でき、追加・更新・確定時に公開状態、作者状態、RecipeVersion整合性、取得資格を再確認する。確定transaction内で販売snapshotを固定し、取消後も元snapshotを保持する。
 - Privacy / boundary: 画像はpublic_identifier・variant等だけをsnapshotへ保存し、Storage内部key・署名URL・token・連絡先・決済情報・原価・在庫・ポイントを保存しない。注文モデルは既存実装に存在しないため、新しい注文・決済状態は導入していない。
 - Test: \`Ticket030MarketSnapshotTest\`を追加し、取得snapshotの不変性・再取得冪等性、未取得販売拒否、販売確定snapshot、Sale取消後のsnapshot保持を検証した。
+# Ticket 031 発注条件・ケース/個数単位（2026-10-03、実装中）
+
+- `supplier_ingredient_order_settings` を追加し、仕入先×原材料ごとのCASE/EACH、ケース入数、最小発注量、発注刻み、標準1.5日を保持する。
+- PostgreSQL/SQLiteの両方にCHECKと仕入先×原材料のUNIQUEを定義した。
+- API、FormRequest、Resource、Policy、監査ログ、Feature Testを追加した。
+- 作業用クローンからPHP/Docker実行環境を利用できないため、migrationとテストは未実行。実行後に本項を完了状態へ更新する。
+
+# Ticket 032 夕方在庫・発注推奨・判断履歴（2026-10-03、実装中）
+
+- 推奨ヘッダ・明細・生成Purchaseの関連テーブルとModelを追加した。
+- 夕方在庫、需要予測、安全在庫、未入荷、対象日数、発注単位snapshot、推奨/確定量、差異理由、曜日の根拠となる業務日、天気を保持する。
+- PROPOSED/APPROVED/REJECTEDと操作者/時刻を分離し、推奨値を確定値で上書きしない構造とした。
+- Service/API/Policy/Feature Testを追加した。1.5日分、安全在庫、夕方在庫、未入荷発注残をdecimal計算し、発注刻みとCASE/EACHへ切り上げる。
+- 推奨と異なる確定量は差異理由必須。承認時は仕入先別のPurchase下書きを同一transactionで作成し、Idempotency-Keyで再送を保護する。
+- 専用Feature Testは追加済み。PHP/Docker実行環境が使用できないため実行検証待ち。
+
+# Ticket 033 FAX発注書・送信状態（2026-10-03、実装中）
+
+- suppliersへFAX番号を追加し、形式を検証して帳票snapshotで正規化値を固定する。
+- 発注確定後のPurchaseからのみ帳票を生成し、CASE/EACH、発注単位数、入数、在庫計上の基準数量を分離した。
+- 印刷可能なBlade帳票、出力回数、最終出力者/時刻、GENERATED/SENT、送信者/時刻/メモ、未送信一覧を追加した。FAX機への自動送信は対象外。
+- PurchaseごとのUNIQUEと行ロックで重複帳票を防ぎ、送信済み登録はIdempotency-Keyで保護した。専用Feature Testは追加済みで実行検証待ち。
+
+# Ticket 034 当日朝の直接買付・アラート・分析（2026-10-03、実装中）
+
+- Purchaseへ`FAX_ORDER` / `DIRECT_PURCHASE`、買付日時、直接買付理由を追加し、一覧の仕入経路フィルタとResourceを拡張した。
+- 直接買付はPurchase作成・発注確定・Receipt作成・入荷確定を単一transactionで実行し、既存のStockMovementと移動平均原価を正本として再利用する。
+- Idempotency-Keyで二重仕入・二重在庫計上を防止し、通常FAX発注/直接買付の件数、金額、比率を期間集計する。
+- 夕方在庫未入力、承認待ち、FAX未送信、入荷予定日超過、未計上直接買付のアラートと専用Feature Testを追加した。実行検証待ち。
+- Vueに「買付・発注運用」画面を追加し、発注条件、夕方在庫/天気/需要入力、推奨承認、直接買付、仕入経路別KPI、アラート、FAX印刷/送信済みを集約した。Purchase画面に仕入経路検索とFAX帳票出力を追加した。
+- `npm run build`: 成功（Vite 8.2.2、28 modules transformed）。

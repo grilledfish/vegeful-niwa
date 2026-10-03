@@ -38,4 +38,8 @@ enum IdempotencyOperation: string
     case MarketImageUpdate = 'MARKET_IMAGE_UPDATE';
     case MarketImageDelete = 'MARKET_IMAGE_DELETE';
     case MarketProfileImageUpload = 'MARKET_PROFILE_IMAGE_UPLOAD';
+    case OrderRecommendationApprove = 'ORDER_RECOMMENDATION_APPROVE';
+    case OrderRecommendationReject = 'ORDER_RECOMMENDATION_REJECT';
+    case PurchaseFaxMarkSent = 'PURCHASE_FAX_MARK_SENT';
+    case DirectPurchaseRecord = 'DIRECT_PURCHASE_RECORD';
 }
