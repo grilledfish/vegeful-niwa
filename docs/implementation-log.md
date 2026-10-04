@@ -496,3 +496,12 @@
 - 公開Resourceはレシピ材料・分量、説明、READY画像、作者公開Profile、評価集計枠、公開日を返し、login ID、email、storage key、原価・粗利・仕入単価を返さない。
 - VueへPC/スマートフォン対応のS22検索・一覧・詳細画面を追加した。
 - GitHub Actions run `37182125893`で全306 tests / 1629 assertions、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
+
+# Ticket 042 お気に入り・評価（2026-10-04、完了）
+
+- `recipe_market_reactions`を追加し、Listing×User UNIQUE、評価1〜5 CHECK、お気に入り、評価状態、取消日時、運営非表示理由・操作者・日時を実装した。
+- お気に入りと評価を独立した冪等APIとし、本人一覧、評価変更・論理取消、ADMIN/OWNERの理由必須非表示を追加した。
+- 非公開Listing、停止作者、自作Listing、無効Userの操作を拒否し、操作をAuditLogとIdempotency-Keyで保護した。
+- 公開Resourceにdecimal平均、件数、1〜5の分布を追加し、有効評価による安定評価順ソートを実装した。取得済みsnapshotは評価変更後も不変である。
+- Vue公開詳細にお気に入りと1〜5評価操作、平均・件数表示を追加した。
+- GitHub Actions run `37182541897`で全PHPUnit、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
