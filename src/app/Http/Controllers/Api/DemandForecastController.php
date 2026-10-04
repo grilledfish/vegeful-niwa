@@ -22,6 +22,8 @@ class DemandForecastController extends Controller
             'lookback_days' => ['required', 'integer', 'between:7,366'], 'recent_sample_count' => ['required', 'integer', 'between:1,52'],
             'minimum_sample_count' => ['required', 'integer', 'between:1,52', 'lte:recent_sample_count'], 'coefficients_json' => ['required', 'array'],
             'coefficients_json.default' => ['required', 'numeric', 'between:0,10'], 'status' => ['required', Rule::in(['DRAFT', 'APPROVED'])],
+            'coefficients_json.promotion' => ['sometimes', 'numeric', 'between:0,10'],
+            'coefficients_json.weather' => ['sometimes', 'array'], 'coefficients_json.weather.*' => ['numeric', 'between:0,10'],
         ]);
         $rule = DemandForecastRule::query()->create($data + ($data['status'] === 'APPROVED' ? ['approved_by' => $request->user()->id, 'approved_at' => now()] : []));
 

@@ -52,6 +52,7 @@ class DemandForecastService
                         'product_id' => $product->id, 'status' => 'UNAVAILABLE', 'sample_count' => $history->count(), 'reason' => '履歴件数が承認済み最低母数未満です。',
                         'evidence_snapshot_json' => ['history' => $history->toArray(), 'minimum_sample_count' => $rule->minimum_sample_count],
                     ]);
+
                     continue;
                 }
                 $base = $this->median($history->pluck('sold_quantity')->all());
