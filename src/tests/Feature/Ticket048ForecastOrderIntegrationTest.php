@@ -7,7 +7,6 @@ use App\Models\DemandForecastItem;
 use App\Models\DemandForecastRule;
 use App\Models\DemandForecastRun;
 use App\Models\Ingredient;
-use App\Models\OrderRecommendation;
 use App\Models\Product;
 use App\Models\Recipe;
 use App\Models\RecipeVersion;
@@ -35,7 +34,7 @@ class Ticket048ForecastOrderIntegrationTest extends TestCase
     {
         [$user, $store, $run, $setting] = $this->scenario();
         $payload = $this->payload($setting);
-        $response = $this->actingAs($user)->postJson("/api/demand-forecasts/{$run->id}/order-recommendation", $payload)->assertOk()
+        $response = $this->actingAs($user)->postJson("/api/demand-forecasts/{$run->id}/order-recommendation", $payload)->assertCreated()
             ->assertJsonPath('data.forecast_run_id', $run->id)->assertJsonPath('data.forecast_rule_version', 'v1')
             ->assertJsonPath('data.items.0.forecast_demand_quantity', '7.500')->assertJsonPath('data.items.0.recommended_order_quantity', '12.000')
             ->assertJsonPath('data.items.0.forecast_source_snapshot.source', 'FORECAST');
@@ -51,7 +50,7 @@ class Ticket048ForecastOrderIntegrationTest extends TestCase
         [$user, , $run, $setting] = $this->scenario();
         $payload = $this->payload($setting);
         $payload['items'][0]['manual_daily_forecast_quantity'] = '4.000';
-        $response = $this->actingAs($user)->postJson("/api/demand-forecasts/{$run->id}/order-recommendation", $payload)->assertOk()
+        $response = $this->actingAs($user)->postJson("/api/demand-forecasts/{$run->id}/order-recommendation", $payload)->assertCreated()
             ->assertJsonPath('data.forecast_source', 'MIXED_OR_FALLBACK')->assertJsonPath('data.items.0.recommended_order_quantity', '12.000');
         $id = $response->json('data.id');
         $this->actingAs($user)->postJson("/api/order-recommendations/{$id}/approve", [], ['Idempotency-Key' => 'ticket048-approve'])->assertOk()
