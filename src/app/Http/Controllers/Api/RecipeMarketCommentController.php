@@ -11,9 +11,7 @@ use Illuminate\Http\Request;
 
 class RecipeMarketCommentController extends Controller
 {
-    public function __construct(private readonly RecipeMarketCommentService $service)
-    {
-    }
+    public function __construct(private readonly RecipeMarketCommentService $service) {}
 
     public function store(Request $request, RecipeMarketListing $listing)
     {
