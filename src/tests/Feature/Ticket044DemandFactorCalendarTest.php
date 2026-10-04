@@ -30,7 +30,7 @@ class Ticket044DemandFactorCalendarTest extends TestCase
 
         $this->actingAs($user)->postJson('/api/demand-factors', $payload)->assertCreated()
             ->assertJsonPath('data.business_date', '2026-10-05')->assertJsonPath('data.weekday', 1);
-        $this->actingAs($user)->postJson('/api/demand-factors', $payload + ['record_type' => 'ACTUAL', 'source' => 'MANUAL_ACTUAL'])->assertCreated();
+        $this->actingAs($user)->postJson('/api/demand-factors', array_merge($payload, ['record_type' => 'ACTUAL', 'source' => 'MANUAL_ACTUAL']))->assertCreated();
 
         $this->assertDatabaseCount('demand_factor_calendar_entries', 2);
         $this->assertSame(['ACTUAL', 'FORECAST'], DemandFactorCalendarEntry::query()->orderBy('record_type')->pluck('record_type')->all());
