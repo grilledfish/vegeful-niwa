@@ -521,3 +521,11 @@
 - ADMIN/OWNER/BUYER向けの手入力・更新・一覧とCSV取込を実装し、CSVは行ごとにCREATED/UPDATED/FAILEDとエラーを返す。変更前後はAuditLogに記録する。
 - 外部天気は`WeatherProvider` interfaceとFake実装に分離し、本番接続は後続Ticketの境界とした。
 - GitHub Actions run `37183940567`で全315 tests、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
+
+# Ticket 045 販売実績・曜日別需要集計（2026-10-04、完了）
+
+- 確定かつ未取消のSaleItemだけを正本とし、商品×店舗×JST業務日の数量を再構築可能なupsert集計にした。下書き、取消、注文数は需要実績に含めない。
+- ACTUAL需要要因がある日の販売0件をZERO、営業/休業を判定できない日を数量NULLのMISSINGとし、0需要と欠損を分離した。
+- 曜日、月、季節、天候、気温帯、イベント、特売で比較できるAPIとCSVを追加し、母数、欠損数、合計、平均を返す。
+- 集計時刻と対象期間を保持し、同一期間の再実行で二重計上しないことを検証した。
+- GitHub Actions run `37184287578`でPHPUnit、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
