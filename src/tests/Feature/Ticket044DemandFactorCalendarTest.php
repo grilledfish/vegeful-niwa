@@ -7,6 +7,7 @@ use App\Models\Role;
 use App\Models\Store;
 use App\Models\User;
 use Database\Seeders\RolesSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -46,7 +47,7 @@ class Ticket044DemandFactorCalendarTest extends TestCase
         $this->actingAs($buyer)->postJson('/api/demand-factors', $payload + ['store_id' => 999999])->assertUnprocessable();
         $this->actingAs($buyer)->postJson('/api/demand-factors', $payload + ['record_type' => 'OTHER'])->assertUnprocessable();
 
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
         DB::table('demand_factor_calendar_entries')->insert(array_merge($payload, ['business_date' => '2026-10-09', 'weekday' => 8, 'created_by' => $buyer->id, 'updated_by' => $buyer->id, 'created_at' => now(), 'updated_at' => now()]));
     }
 
@@ -62,7 +63,7 @@ class Ticket044DemandFactorCalendarTest extends TestCase
         $this->actingAs($user)->post('/api/demand-factors/import', ['csv' => UploadedFile::fake()->createWithContent('factors.csv', "{$header}\n{$valid}\n")])
             ->assertOk()->assertJsonPath('data.rows.0.status', 'UPDATED');
 
-        $invalid = "999999,2026-10-08,ACTUAL,SUNNY,20,10,AUTUMN,,,,CSV";
+        $invalid = '999999,2026-10-08,ACTUAL,SUNNY,20,10,AUTUMN,,,,CSV';
         $this->actingAs($user)->post('/api/demand-factors/import', ['csv' => UploadedFile::fake()->createWithContent('partial.csv', "{$header}\n{$valid}\n{$invalid}\n")])
             ->assertStatus(207)->assertJsonPath('data.succeeded', 1)->assertJsonPath('data.failed', 1)->assertJsonPath('data.rows.1.status', 'FAILED');
 

@@ -64,12 +64,14 @@ class DemandFactorCalendarController extends Controller
             $row = count($headers) === count($values) ? array_combine($headers, $values) : false;
             if ($row === false) {
                 $results[] = ['line' => $line, 'status' => 'FAILED', 'errors' => ['列数が一致しません。']];
+
                 continue;
             }
             $row['promotion_flag'] = filter_var($row['promotion_flag'] ?? false, FILTER_VALIDATE_BOOL);
             $validator = Validator::make($row, $this->rules());
             if ($validator->fails()) {
                 $results[] = ['line' => $line, 'status' => 'FAILED', 'errors' => $validator->errors()->all()];
+
                 continue;
             }
             try {
