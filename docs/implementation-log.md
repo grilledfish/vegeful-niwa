@@ -505,3 +505,11 @@
 - 公開Resourceにdecimal平均、件数、1〜5の分布を追加し、有効評価による安定評価順ソートを実装した。取得済みsnapshotは評価変更後も不変である。
 - Vue公開詳細にお気に入りと1〜5評価操作、平均・件数表示を追加した。
 - GitHub Actions run `37182541897`で全PHPUnit、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
+
+# Ticket 043 コメント・編集・非表示・通報（2026-10-04、完了）
+
+- 公開Listingのコメント、24時間以内の本人編集、本人非表示、ADMIN/OWNERの理由必須非表示を実装した。編集前本文は履歴として保持する。
+- 通報と対応履歴を追加し、同一ユーザーの未処理重複通報を拒否した。コメント、通報、運営処理はAuditLogに記録する。
+- 公開APIはVISIBLEコメントだけを返し、非表示本文、通報者、内部ユーザー情報を公開しない。非公開Listing、無効ユーザーの投稿も拒否する。
+- Vue公開詳細にコメント投稿・一覧を追加した。
+- GitHub Actions run `37183461417`で全PHPUnit、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
