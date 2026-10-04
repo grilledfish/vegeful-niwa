@@ -14,9 +14,15 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: '/splash',
     redirect: (context, state) {
       final path = state.matchedLocation;
-      if (auth.status == AuthStatus.checking) return path == '/splash' ? null : '/splash';
-      if (auth.status != AuthStatus.authenticated) return path == '/login' ? null : '/login';
-      if (path == '/login' || path == '/splash') return '/market';
+      if (auth.status == AuthStatus.checking) {
+        return path == '/splash' ? null : '/splash';
+      }
+      if (auth.status != AuthStatus.authenticated) {
+        return path == '/login' ? null : '/login';
+      }
+      if (path == '/login' || path == '/splash') {
+        return '/market';
+      }
       return null;
     },
     routes: [
@@ -60,4 +66,3 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
-

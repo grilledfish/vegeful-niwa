@@ -6,7 +6,9 @@ class ApiConfig {
     defaultValue: 'https://localhost/api/v1/mobile',
   );
 
-  static void validate({bool releaseMode = bool.fromEnvironment('dart.vm.product')}) {
+  static void validate({
+    bool releaseMode = const bool.fromEnvironment('dart.vm.product'),
+  }) {
     final uri = Uri.tryParse(baseUrl);
     if (uri == null || !uri.hasAuthority) {
       throw StateError('API_BASE_URL must be an absolute URL.');
@@ -16,4 +18,3 @@ class ApiConfig {
     }
   }
 }
-

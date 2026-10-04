@@ -27,7 +27,9 @@ class ApiClient {
           options.headers['X-App-Version'] = '0.1.0';
           options.headers['X-Device-Type'] = Platform.isIOS ? 'ios' : 'android';
           final tokens = await _tokenStore.read();
-          if (tokens != null) options.headers['Authorization'] = 'Bearer ${tokens.accessToken}';
+          if (tokens != null) {
+            options.headers['Authorization'] = 'Bearer ${tokens.accessToken}';
+          }
           handler.next(options);
         },
       ),
@@ -41,4 +43,3 @@ class ApiClient {
         headers: {'Idempotency-Key': idempotencyKey},
       );
 }
-
