@@ -65,10 +65,7 @@ jobs:
         run: composer install --prefer-dist --no-interaction --no-progress
 
       - name: Check Pint formatting
-        run: |
-          ./vendor/bin/pint
-          git diff -- app/Services/RecipeMarketCommentService.php
-          git diff --exit-code
+        run: ./vendor/bin/pint --test
 
   Frontend-build:
     name: Frontend build
