@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\DemandAggregateController;
 use App\Http\Controllers\Api\DemandFactorCalendarController;
 use App\Http\Controllers\Api\DemandForecastController;
 use App\Http\Controllers\Api\DemandForecastEvaluationController;
+use App\Http\Controllers\Api\ForecastOperationsController;
 use App\Http\Controllers\Api\DirectPurchaseController;
 use App\Http\Controllers\Api\IngredientController;
 use App\Http\Controllers\Api\InventoryAdjustmentController;
@@ -57,6 +58,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('demand-forecasts/{forecast}/evaluate', [DemandForecastEvaluationController::class, 'evaluate']);
     Route::get('demand-forecast-evaluations', [DemandForecastEvaluationController::class, 'index']);
     Route::get('demand-forecast-evaluations.csv', [DemandForecastEvaluationController::class, 'csv']);
+    Route::post('demand-forecasts/{forecast}/order-recommendation', [ForecastOperationsController::class, 'recommendation']);
+    Route::post('phase03-daily-jobs/run', [ForecastOperationsController::class, 'runDaily']);
+    Route::get('phase03-daily-jobs', [ForecastOperationsController::class, 'jobs']);
     Route::post('demand-aggregates/rebuild', [DemandAggregateController::class, 'rebuild']);
     Route::get('demand-aggregates.csv', [DemandAggregateController::class, 'csv']);
     Route::get('demand-aggregates', [DemandAggregateController::class, 'index']);

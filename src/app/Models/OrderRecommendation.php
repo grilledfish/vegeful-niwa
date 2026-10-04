@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['business_date', 'observed_at', 'weather_code', 'weather_note', 'status', 'created_by', 'approved_by', 'approved_at', 'rejected_by', 'rejected_at', 'rejection_reason'])]
+#[Fillable(['business_date', 'observed_at', 'weather_code', 'weather_note', 'status', 'created_by', 'approved_by', 'approved_at', 'rejected_by', 'rejected_at', 'rejection_reason', 'forecast_run_id', 'forecast_rule_version', 'forecast_source', 'forecast_fallback_reason', 'forecast_conversion_snapshot_json'])]
 class OrderRecommendation extends Model
 {
     public function items(): HasMany
@@ -43,6 +43,7 @@ class OrderRecommendation extends Model
             'business_date' => 'date', 'observed_at' => 'datetime',
             'status' => OrderRecommendationStatus::class,
             'approved_at' => 'datetime', 'rejected_at' => 'datetime',
+            'forecast_conversion_snapshot_json' => 'array',
         ];
     }
 }

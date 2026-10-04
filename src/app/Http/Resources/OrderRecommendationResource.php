@@ -14,6 +14,9 @@ class OrderRecommendationResource extends JsonResource
             'weekday' => $this->business_date->locale('ja')->isoFormat('ddd'),
             'observed_at' => $this->observed_at->toISOString(), 'weather_code' => $this->weather_code,
             'weather_note' => $this->weather_note, 'status' => $this->status->value,
+            'forecast_run_id' => $this->forecast_run_id, 'forecast_rule_version' => $this->forecast_rule_version,
+            'forecast_source' => $this->forecast_source, 'forecast_fallback_reason' => $this->forecast_fallback_reason,
+            'forecast_conversion_snapshot' => $this->forecast_conversion_snapshot_json,
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($item): array => [
                 'id' => $item->id, 'order_setting_id' => $item->order_setting_id,
                 'supplier_id' => $item->supplier_id, 'supplier_name' => $item->supplier?->name,
@@ -27,6 +30,7 @@ class OrderRecommendationResource extends JsonResource
                 'recommended_order_units' => $item->recommended_order_units,
                 'actual_order_quantity' => $item->actual_order_quantity, 'estimated_unit_price' => $item->estimated_unit_price,
                 'difference_reason' => $item->difference_reason,
+                'forecast_source_snapshot' => $item->forecast_source_snapshot_json,
             ])->values()),
             'purchase_ids' => $this->whenLoaded('purchases', fn () => $this->purchases->pluck('id')->values()),
             'created_by' => $this->created_by, 'approved_by' => $this->approved_by,
