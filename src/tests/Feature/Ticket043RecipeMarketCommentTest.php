@@ -17,11 +17,17 @@ class Ticket043RecipeMarketCommentTest extends TestCase
 {
     use RefreshDatabase;
 
-    protected function setUp(): void { parent::setUp(); $this->seed(RolesSeeder::class); }
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolesSeeder::class);
+    }
 
     public function test_owner_can_edit_with_history_and_hide_while_others_cannot(): void
     {
-        $listing = $this->listing(); $author = User::factory()->create(); $other = User::factory()->create();
+        $listing = $this->listing();
+        $author = User::factory()->create();
+        $other = User::factory()->create();
         $comment = $this->actingAs($author)->postJson("/api/recipe-market/{$listing->id}/comments", ['body' => '最初'])->assertOk()->json('data');
         $this->actingAs($other)->putJson("/api/recipe-market/comments/{$comment['id']}", ['body' => '不正'])->assertForbidden();
         $this->actingAs($author)->putJson("/api/recipe-market/comments/{$comment['id']}", ['body' => '更新'])->assertOk();
@@ -32,7 +38,10 @@ class Ticket043RecipeMarketCommentTest extends TestCase
 
     public function test_duplicate_report_is_rejected_and_moderation_keeps_history_and_audit(): void
     {
-        $listing = $this->listing(); $author = User::factory()->create(); $reporter = User::factory()->create(); $admin = $this->user('ADMIN');
+        $listing = $this->listing();
+        $author = User::factory()->create();
+        $reporter = User::factory()->create();
+        $admin = $this->user('ADMIN');
         $id = $this->actingAs($author)->postJson("/api/recipe-market/{$listing->id}/comments", ['body' => 'カード番号の記載'])->json('data.id');
         $report = $this->actingAs($reporter)->postJson("/api/recipe-market/comments/{$id}/reports", ['category' => 'CARD', 'description' => '機密情報'])->assertOk()->json('data');
         $this->actingAs($reporter)->postJson("/api/recipe-market/comments/{$id}/reports", ['category' => 'CARD', 'description' => '再送'])->assertUnprocessable();
@@ -44,17 +53,27 @@ class Ticket043RecipeMarketCommentTest extends TestCase
 
     public function test_non_public_listing_and_inactive_user_cannot_post(): void
     {
-        $listing = $this->listing(); $user = User::factory()->create(); $listing->update(['status' => 'SUSPENDED']);
+        $listing = $this->listing();
+        $user = User::factory()->create();
+        $listing->update(['status' => 'SUSPENDED']);
         $this->actingAs($user)->postJson("/api/recipe-market/{$listing->id}/comments", ['body' => '停止中'])->assertUnprocessable();
-        $listing->update(['status' => 'PUBLIC']); $user->update(['status' => 'INACTIVE']);
+        $listing->update(['status' => 'PUBLIC']);
+        $user->update(['status' => 'INACTIVE']);
         $this->actingAs($user)->postJson("/api/recipe-market/{$listing->id}/comments", ['body' => '無効'])->assertUnprocessable();
     }
 
-    private function user(string $role): User { $user = User::factory()->create(); $user->roles()->attach(Role::query()->where('code', $role)->firstOrFail()); return $user; }
+    private function user(string $role): User
+    {
+        $user = User::factory()->create();
+        $user->roles()->attach(Role::query()->where('code', $role)->firstOrFail());
+
+        return $user;
+    }
 
     private function listing(): RecipeMarketListing
     {
-        $owner = User::factory()->create(); $owner->marketProfile()->create(['display_name' => '作者', 'status' => 'ACTIVE']);
+        $owner = User::factory()->create();
+        $owner->marketProfile()->create(['display_name' => '作者', 'status' => 'ACTIVE']);
         $recipe = Recipe::query()->create(['name' => '公開', 'type' => RecipeType::My, 'owner_user_id' => $owner->id, 'created_by' => $owner->id]);
         $version = RecipeVersion::query()->create(['recipe_id' => $recipe->id, 'version_no' => 1, 'status' => RecipeVersionStatus::Active, 'created_by' => $owner->id]);
         $listing = RecipeMarketListing::query()->create(['recipe_id' => $recipe->id, 'recipe_version_id' => $version->id, 'owner_user_id' => $owner->id, 'title' => '公開', 'status' => 'PUBLIC', 'published_at' => now()]);

@@ -12,7 +12,9 @@ use Illuminate\Validation\ValidationException;
 
 class RecipeMarketCommentService
 {
-    public function __construct(private readonly RecipeMarketService $market, private readonly AuditLogService $audit) {}
+    public function __construct(private readonly RecipeMarketService $market, private readonly AuditLogService $audit)
+    {
+    }
 
     public function create(RecipeMarketListing $listing, string $body, User $actor): RecipeMarketComment
     {
