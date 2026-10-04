@@ -33,7 +33,8 @@ class ApiAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<AppUser> login({required String email, required String password}) async {
+  Future<AppUser> login(
+      {required String email, required String password}) async {
     try {
       final response = await _client.dio.post<Map<String, dynamic>>(
         '/auth/login',
@@ -72,4 +73,3 @@ class ApiAuthRepository implements AuthRepository {
     return data is Map<String, dynamic> ? data : body ?? <String, dynamic>{};
   }
 }
-

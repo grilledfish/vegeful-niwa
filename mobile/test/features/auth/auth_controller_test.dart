@@ -8,7 +8,8 @@ class FakeAuthRepository implements AuthRepository {
   bool loggedOut = false;
 
   @override
-  Future<AppUser> login({required String email, required String password}) async =>
+  Future<AppUser> login(
+          {required String email, required String password}) async =>
       AppUser(id: '1', name: '利用者', email: email);
 
   @override
@@ -21,7 +22,8 @@ class FakeAuthRepository implements AuthRepository {
 void main() {
   test('restores authenticated session', () async {
     final repository = FakeAuthRepository()
-      ..restored = const AppUser(id: '1', name: '利用者', email: 'user@example.jp');
+      ..restored =
+          const AppUser(id: '1', name: '利用者', email: 'user@example.jp');
     final controller = AuthController(repository);
 
     await controller.restore();

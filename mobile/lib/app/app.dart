@@ -29,4 +29,3 @@ class RecipeMarketApp extends ConsumerWidget {
     );
   }
 }
-

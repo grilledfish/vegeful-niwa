@@ -7,7 +7,8 @@ abstract final class ApiErrorMapper {
   static AppException map(Object error) {
     if (error is AppException) return error;
     if (error is! DioException) {
-      return const AppException(kind: AppErrorKind.unknown, message: AppStrings.serverError);
+      return const AppException(
+          kind: AppErrorKind.unknown, message: AppStrings.serverError);
     }
 
     final status = error.response?.statusCode;
@@ -22,8 +23,9 @@ abstract final class ApiErrorMapper {
     final fields = <String, List<String>>{};
     if (errorBody is Map && errorBody['fields'] is Map) {
       for (final entry in (errorBody['fields'] as Map).entries) {
-        fields[entry.key.toString()] =
-            (entry.value as List? ?? const []).map((value) => value.toString()).toList();
+        fields[entry.key.toString()] = (entry.value as List? ?? const [])
+            .map((value) => value.toString())
+            .toList();
       }
     }
 
@@ -70,4 +72,3 @@ abstract final class ApiErrorMapper {
     );
   }
 }
-

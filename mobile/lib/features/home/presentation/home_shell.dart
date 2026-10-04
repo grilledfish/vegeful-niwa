@@ -19,10 +19,17 @@ class HomeShell extends StatelessWidget {
             initialLocation: index == navigationShell.currentIndex,
           ),
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.storefront_outlined), label: AppStrings.market),
-            NavigationDestination(icon: Icon(Icons.book_outlined), label: AppStrings.acquisitions),
-            NavigationDestination(icon: Icon(Icons.inventory_2_outlined), label: AppStrings.listings),
-            NavigationDestination(icon: Icon(Icons.person_outline), label: AppStrings.myPage),
+            NavigationDestination(
+                icon: Icon(Icons.storefront_outlined),
+                label: AppStrings.market),
+            NavigationDestination(
+                icon: Icon(Icons.book_outlined),
+                label: AppStrings.acquisitions),
+            NavigationDestination(
+                icon: Icon(Icons.inventory_2_outlined),
+                label: AppStrings.listings),
+            NavigationDestination(
+                icon: Icon(Icons.person_outline), label: AppStrings.myPage),
           ],
         ),
       );

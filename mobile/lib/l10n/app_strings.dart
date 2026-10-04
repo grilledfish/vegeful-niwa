@@ -13,4 +13,3 @@ abstract final class AppStrings {
   static const serverError = 'サーバーで問題が発生しました。';
   static const sessionExpired = 'セッションの有効期限が切れました。再度ログインしてください。';
 }
-

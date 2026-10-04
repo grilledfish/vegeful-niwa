@@ -16,4 +16,3 @@ final authRepositoryProvider = Provider<AuthRepository>(
     tokenStore: ref.watch(tokenStoreProvider),
   ),
 );
-

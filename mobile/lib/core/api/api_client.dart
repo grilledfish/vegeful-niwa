@@ -17,7 +17,10 @@ class ApiClient {
                 receiveTimeout: const Duration(seconds: 30),
                 sendTimeout: const Duration(seconds: 30),
                 responseType: ResponseType.json,
-                headers: const {'Accept': 'application/json', 'Accept-Language': 'ja'},
+                headers: const {
+                  'Accept': 'application/json',
+                  'Accept-Language': 'ja'
+                },
               ),
             ) {
     this.dio.interceptors.add(

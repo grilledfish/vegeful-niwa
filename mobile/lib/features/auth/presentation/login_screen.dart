@@ -28,7 +28,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(authControllerProvider);
     final busy = state.status == AuthStatus.checking;
-    final error = state.error is AppException ? state.error as AppException : null;
+    final error =
+        state.error is AppException ? state.error as AppException : null;
     return Scaffold(
       appBar: AppBar(title: const Text(AppStrings.appName)),
       body: SafeArea(
@@ -42,7 +43,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(AppStrings.login, style: Theme.of(context).textTheme.headlineMedium),
+                    Text(AppStrings.login,
+                        style: Theme.of(context).textTheme.headlineMedium),
                     const SizedBox(height: 24),
                     TextFormField(
                       controller: _email,
@@ -65,13 +67,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         labelText: AppStrings.password,
                         errorText: _firstError(error, 'password'),
                       ),
-                      validator: (value) => value?.isNotEmpty == true ? null : 'パスワードを入力してください。',
+                      validator: (value) =>
+                          value?.isNotEmpty == true ? null : 'パスワードを入力してください。',
                     ),
                     if (error != null) ...[
                       const SizedBox(height: 12),
                       Semantics(
                         liveRegion: true,
-                        child: Text(error.message, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                        child: Text(error.message,
+                            style: TextStyle(
+                                color: Theme.of(context).colorScheme.error)),
                       ),
                     ],
                     const SizedBox(height: 24),
@@ -96,7 +101,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    await ref.read(authControllerProvider.notifier).login(_email.text.trim(), _password.text);
+    await ref
+        .read(authControllerProvider.notifier)
+        .login(_email.text.trim(), _password.text);
   }
 
   String? _firstError(AppException? error, String field) {

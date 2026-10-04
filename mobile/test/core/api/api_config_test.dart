@@ -10,4 +10,3 @@ void main() {
     expect(() => ApiConfig.validate(releaseMode: true), returnsNormally);
   });
 }
-

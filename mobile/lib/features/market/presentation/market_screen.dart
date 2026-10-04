@@ -8,4 +8,3 @@ class MarketScreen extends StatelessWidget {
         body: Center(child: Text('公開レシピを読み込みます')),
       );
 }
-

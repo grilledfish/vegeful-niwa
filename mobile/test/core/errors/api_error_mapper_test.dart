@@ -12,7 +12,9 @@ void main() {
         'error': {
           'code': 'VALIDATION_FAILED',
           'message': '入力内容を確認してください。',
-          'fields': {'title': ['必須です。']},
+          'fields': {
+            'title': ['必須です。']
+          },
         },
         'meta': {'request_id': 'request-1'},
       },
@@ -39,4 +41,3 @@ void main() {
     expect(mapped.toString(), isNot(contains('/secret')));
   });
 }
-

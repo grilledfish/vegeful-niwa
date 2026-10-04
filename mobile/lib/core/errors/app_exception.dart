@@ -1,4 +1,11 @@
-enum AppErrorKind { authentication, validation, conflict, network, server, unknown }
+enum AppErrorKind {
+  authentication,
+  validation,
+  conflict,
+  network,
+  server,
+  unknown
+}
 
 class AppException implements Exception {
   const AppException({
@@ -18,4 +25,3 @@ class AppException implements Exception {
   @override
   String toString() => 'AppException($kind, $code, requestId: $requestId)';
 }
-

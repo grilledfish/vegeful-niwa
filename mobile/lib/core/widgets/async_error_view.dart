@@ -19,7 +19,8 @@ class AsyncErrorView extends StatelessWidget {
           children: [
             const Icon(Icons.cloud_off_outlined, size: 48),
             const SizedBox(height: 16),
-            Text(exception?.message ?? '読み込みに失敗しました。', textAlign: TextAlign.center),
+            Text(exception?.message ?? '読み込みに失敗しました。',
+                textAlign: TextAlign.center),
             if (exception?.requestId != null) ...[
               const SizedBox(height: 8),
               SelectableText('request_id: ${exception!.requestId}',

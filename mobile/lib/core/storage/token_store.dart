@@ -38,4 +38,3 @@ class SecureTokenStore implements TokenStore {
   @override
   Future<void> clear() => _storage.deleteAll();
 }
-

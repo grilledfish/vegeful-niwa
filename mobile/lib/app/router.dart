@@ -26,20 +26,25 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
+      GoRoute(
+          path: '/splash', builder: (context, state) => const SplashScreen()),
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(navigationShell: shell),
         branches: [
           StatefulShellBranch(
-            routes: [GoRoute(path: '/market', builder: (context, state) => const MarketScreen())],
+            routes: [
+              GoRoute(
+                  path: '/market',
+                  builder: (context, state) => const MarketScreen())
+            ],
           ),
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: '/acquisitions',
-                builder: (context, state) =>
-                    const PlaceholderFeatureScreen(title: AppStrings.acquisitions),
+                builder: (context, state) => const PlaceholderFeatureScreen(
+                    title: AppStrings.acquisitions),
               ),
             ],
           ),

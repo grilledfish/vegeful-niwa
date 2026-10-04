@@ -4,7 +4,12 @@ import '../../../core/providers.dart';
 import '../data/auth_repository.dart';
 import '../domain/app_user.dart';
 
-enum AuthStatus { checking, unauthenticated, authenticated, reauthenticationRequired }
+enum AuthStatus {
+  checking,
+  unauthenticated,
+  authenticated,
+  reauthenticationRequired
+}
 
 class AuthState {
   const AuthState({required this.status, this.user, this.error});
@@ -16,7 +21,8 @@ class AuthState {
   final Object? error;
 }
 
-final authControllerProvider = StateNotifierProvider<AuthController, AuthState>((ref) {
+final authControllerProvider =
+    StateNotifierProvider<AuthController, AuthState>((ref) {
   return AuthController(ref.watch(authRepositoryProvider))..restore();
 });
 
@@ -30,11 +36,14 @@ class AuthController extends StateNotifier<AuthState> {
     try {
       final user = await _repository.restore();
       state = AuthState(
-        status: user == null ? AuthStatus.unauthenticated : AuthStatus.authenticated,
+        status: user == null
+            ? AuthStatus.unauthenticated
+            : AuthStatus.authenticated,
         user: user,
       );
     } catch (error) {
-      state = AuthState(status: AuthStatus.reauthenticationRequired, error: error);
+      state =
+          AuthState(status: AuthStatus.reauthenticationRequired, error: error);
     }
   }
 
@@ -55,4 +64,3 @@ class AuthController extends StateNotifier<AuthState> {
     state = const AuthState(status: AuthStatus.unauthenticated);
   }
 }
-
