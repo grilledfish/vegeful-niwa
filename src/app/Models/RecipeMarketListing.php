@@ -67,7 +67,7 @@ class RecipeMarketListing extends Model
 
     public function tags(): HasMany
     {
-        return $this->hasMany(RecipeMarketListingTag::class);
+        return $this->hasMany(RecipeMarketListingTag::class)->orderBy('tag')->orderBy('id');
     }
 
     public function approvedReview(): HasMany
