@@ -14,6 +14,11 @@ class Store extends Model
         return $this->hasMany(PickupSlot::class);
     }
 
+    public function demandFactors(): HasMany
+    {
+        return $this->hasMany(DemandFactorCalendarEntry::class);
+    }
+
     protected function casts(): array
     {
         return ['active' => 'boolean'];
