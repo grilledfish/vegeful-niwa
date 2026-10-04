@@ -43,7 +43,7 @@ class RecipeMarketCommentService
         return DB::transaction(function () use ($comment, $reason, $actor, $moderator): RecipeMarketComment {
             $comment = RecipeMarketComment::query()->lockForUpdate()->findOrFail($comment->id);
             if ($moderator) {
-                if (! $actor->hasAnyRole(['ADMIN', 'OWNER']) || blank($reason)) {
+                if (!$actor->hasAnyRole(['ADMIN', 'OWNER']) || blank($reason)) {
                     abort(403);
                 }
                 $status = 'HIDDEN_BY_MODERATOR';
@@ -76,7 +76,7 @@ class RecipeMarketCommentService
     public function resolve(RecipeMarketCommentReport $report, string $status, string $reason, User $actor): RecipeMarketCommentReport
     {
         return DB::transaction(function () use ($report, $status, $reason, $actor): RecipeMarketCommentReport {
-            if (! $actor->hasAnyRole(['ADMIN', 'OWNER'])) {
+            if (!$actor->hasAnyRole(['ADMIN', 'OWNER'])) {
                 abort(403);
             }
             $report = RecipeMarketCommentReport::query()->lockForUpdate()->findOrFail($report->id);
@@ -90,7 +90,7 @@ class RecipeMarketCommentService
 
     private function assertPublic(RecipeMarketListing $listing, User $actor): void
     {
-        if ($actor->status->value !== 'ACTIVE' || ! $this->market->publicQuery()->whereKey($listing->id)->exists()) {
+        if ($actor->status->value !== 'ACTIVE' || !$this->market->publicQuery()->whereKey($listing->id)->exists()) {
             throw ValidationException::withMessages(['listing' => '公開中のListingではありません。']);
         }
     }
