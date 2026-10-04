@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\RecipeController;
 use App\Http\Controllers\Api\RecipeIngredientController;
 use App\Http\Controllers\Api\RecipeMarketController;
+use App\Http\Controllers\Api\RecipeMarketCommentController;
 use App\Http\Controllers\Api\RecipeMarketReactionController;
 use App\Http\Controllers\Api\RecipeVersionController;
 use App\Http\Controllers\Api\RecipeVersionItemController;
@@ -163,6 +164,12 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::delete('recipe-market/{listing}/rating', [RecipeMarketReactionController::class, 'cancelRating']);
     Route::get('my/recipe-market-reactions', [RecipeMarketReactionController::class, 'mine']);
     Route::post('recipe-market/reactions/{reaction}/moderate', [RecipeMarketReactionController::class, 'moderate']);
+    Route::post('recipe-market/{listing}/comments', [RecipeMarketCommentController::class, 'store']);
+    Route::put('recipe-market/comments/{comment}', [RecipeMarketCommentController::class, 'update']);
+    Route::delete('recipe-market/comments/{comment}', [RecipeMarketCommentController::class, 'hide']);
+    Route::post('recipe-market/comments/{comment}/moderate', [RecipeMarketCommentController::class, 'moderate']);
+    Route::post('recipe-market/comments/{comment}/reports', [RecipeMarketCommentController::class, 'report']);
+    Route::post('recipe-market/comment-reports/{report}/resolve', [RecipeMarketCommentController::class, 'resolve']);
 });
 
 Route::get('recipe-market/{listing}', [RecipeMarketController::class, 'show']);

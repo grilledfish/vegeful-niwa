@@ -46,4 +46,7 @@ enum AuditAction: string
     case MarketFavorite = 'MARKET_FAVORITE';
     case MarketRating = 'MARKET_RATING';
     case MarketReactionModerate = 'MARKET_REACTION_MODERATE';
+    case MarketComment = 'MARKET_COMMENT';
+    case MarketCommentModerate = 'MARKET_COMMENT_MODERATE';
+    case MarketCommentReport = 'MARKET_COMMENT_REPORT';
 }

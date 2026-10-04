@@ -287,6 +287,7 @@ class RecipeMarketController extends Controller
             'owner' => $listing->owner ? ['display_name' => $listing->owner->marketProfile?->display_name ?? $listing->owner->display_name, 'bio' => $listing->owner->marketProfile?->bio, 'icon_identifier' => $listing->owner->marketProfile?->icon_identifier, 'listing_count' => RecipeMarketListing::query()->where('owner_user_id', $listing->owner->id)->where('status', 'PUBLIC')->count()] : null,
             'tags' => $listing->relationLoaded('tags') ? $listing->tags->pluck('tag')->values() : [],
             'rating' => ['average' => $average, 'count' => $count, 'distribution' => $distribution],
+            'comments' => $listing->relationLoaded('comments') ? $listing->comments->map(fn ($comment) => ['id' => $comment->id, 'body' => $comment->body, 'author' => $comment->user?->marketProfile?->display_name ?? $comment->user?->display_name, 'created_at' => $comment->created_at, 'updated_at' => $comment->updated_at])->values() : [],
             'images' => $listing->relationLoaded('images') ? $listing->images->map(fn (RecipeMarketImage $image) => ['public_identifier' => $image->public_identifier, 'is_primary' => $image->is_primary, 'sort_order' => $image->sort_order, 'url' => URL::temporarySignedRoute('recipe-market.image.file', now()->addMinutes(5), ['image' => $image->id, 'variant' => 'display']), 'thumbnail_url' => URL::temporarySignedRoute('recipe-market.image.file', now()->addMinutes(5), ['image' => $image->id, 'variant' => 'thumbnail'])])->values() : [],
         ];
     }

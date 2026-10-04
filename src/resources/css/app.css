@@ -147,6 +147,10 @@ th { color: #526759; background: #f5f8f2; font-size: .75rem; }
 .market-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin-block: 1rem; }
 .market-actions button { min-width: 2.4rem; padding: .45rem .7rem; border: 1px solid #9dbda5; border-radius: .5rem; color: #356441; background: white; }
 .market-actions button.active { color: white; background: #397c4a; }
+.market-comment-form { display: grid; gap: .5rem; }
+.market-comment-form textarea { min-height: 6rem; padding: .7rem; border: 1px solid #cbd8c8; border-radius: .55rem; }
+.market-comments { display: grid; gap: .65rem; padding: 0; list-style: none; }
+.market-comments li { padding: .8rem; border-radius: .6rem; background: #f4f7f2; }
 
 @media (max-width: 48rem) {
     .foundation-grid { grid-template-columns: 1fr; }

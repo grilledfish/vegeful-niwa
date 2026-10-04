@@ -10,6 +10,7 @@ const loading = ref(false);
 const error = ref('');
 const favorite = ref(false);
 const myRating = ref(null);
+const commentBody = ref('');
 
 function query(page = 1) {
     const params = new URLSearchParams({ page: String(page), per_page: '12' });
@@ -47,6 +48,15 @@ async function updateRating(rating) {
     } catch (e) { error.value = e.message; }
 }
 
+async function postComment() {
+    if (!commentBody.value.trim()) return;
+    try {
+        await apiClient.post(`/api/recipe-market/${selected.value.id}/comments`, { body: commentBody.value });
+        commentBody.value = '';
+        await show(selected.value);
+    } catch (e) { error.value = e.message; }
+}
+
 onMounted(() => load());
 </script>
 
@@ -65,6 +75,9 @@ onMounted(() => load());
             <p>平均評価: {{ selected.rating?.average ?? '未評価' }}（{{ selected.rating?.count ?? 0 }}件）</p>
             <img v-if="selected.images?.[0]" :src="selected.images[0].url" :alt="selected.title" /><h3>材料・分量</h3>
             <ul><li v-for="item in selected.recipe_version?.items" :key="item.ingredient_name">{{ item.ingredient_name }} {{ item.quantity }} {{ item.unit }}</li></ul>
+            <h3>コメント</h3>
+            <form class="market-comment-form" @submit.prevent="postComment"><textarea v-model="commentBody" maxlength="5000" required></textarea><button type="submit">投稿</button></form>
+            <ul class="market-comments"><li v-for="comment in selected.comments" :key="comment.id"><b>{{ comment.author }}</b><p>{{ comment.body }}</p><small>{{ comment.created_at }}</small></li></ul>
         </article>
         <template v-else>
             <div class="market-grid"><button v-for="listing in listings" :key="listing.public_identifier" class="market-card" type="button" @click="show(listing)">
