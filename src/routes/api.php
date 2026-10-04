@@ -39,6 +39,9 @@ use App\Http\Controllers\Api\WasteController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('payments/webhook/mock', [PaymentController::class, 'webhook']);
+Route::get('recipe-market', [RecipeMarketController::class, 'index']);
+Route::get('recipe-market/images/{image}/file/{variant}', [RecipeMarketController::class, 'streamImage'])->name('recipe-market.image.file')->middleware('signed');
+Route::get('recipe-market/link/{token}', [RecipeMarketController::class, 'showByToken']);
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('stores', [StorePickupController::class, 'stores']);
@@ -126,15 +129,11 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('my/reward-redemptions', [RewardController::class, 'mine']);
     Route::post('reward-redemptions/{redemption}/use', [RewardController::class, 'markUsed']);
     Route::post('reward-redemptions/{redemption}/cancel', [RewardController::class, 'cancel']);
-    Route::get('recipe-market', [RecipeMarketController::class, 'index']);
-    Route::get('recipe-market/images/{image}/file/{variant}', [RecipeMarketController::class, 'streamImage'])->name('recipe-market.image.file')->middleware('signed');
     Route::get('recipe-market/reports', [RecipeMarketController::class, 'reports']);
     Route::post('recipe-market/reports/{report}/resolve', [RecipeMarketController::class, 'resolveReport']);
     Route::post('recipe-market/appeals/{appeal}/review', [RecipeMarketController::class, 'reviewAppeal']);
     Route::put('me/market-profile', [RecipeMarketController::class, 'profile']);
     Route::post('me/market-profile/status', [RecipeMarketController::class, 'profileStatus']);
-    Route::get('recipe-market/link/{token}', [RecipeMarketController::class, 'showByToken']);
-    Route::get('recipe-market/{listing}', [RecipeMarketController::class, 'show']);
     Route::post('recipes/{recipe}/market-listing', [RecipeMarketController::class, 'store']);
     Route::post('recipe-market/{listing}/publish', [RecipeMarketController::class, 'publish']);
     Route::match(['put', 'patch'], 'recipe-market/{listing}', [RecipeMarketController::class, 'update']);
@@ -159,3 +158,5 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('recipe-market/{listing}/acquire', [RecipeMarketController::class, 'acquire']);
     Route::get('my/recipe-acquisitions', [RecipeMarketController::class, 'mine']);
 });
+
+Route::get('recipe-market/{listing}', [RecipeMarketController::class, 'show']);

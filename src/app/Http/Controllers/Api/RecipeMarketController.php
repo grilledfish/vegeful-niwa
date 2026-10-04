@@ -21,19 +21,23 @@ class RecipeMarketController extends Controller
 
     public function index(Request $request)
     {
-        Gate::authorize('viewAny', RecipeMarketListing::class);
-        $input = $request->validate(['per_page' => ['sometimes', 'integer', 'min:1', 'max:100']]);
+        $input = $request->validate([
+            'keyword' => ['sometimes', 'string', 'max:160'],
+            'tag' => ['sometimes', 'string', 'max:50'],
+            'ingredient' => ['sometimes', 'string', 'max:120'],
+            'author' => ['sometimes', 'string', 'max:100'],
+            'sort' => ['sometimes', 'in:newest,rating'],
+            'per_page' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
 
-        return ['data' => $this->service->publicQuery()->paginate($input['per_page'] ?? 20)->through(fn (RecipeMarketListing $listing) => $this->publicData($listing))];
+        return ['data' => $this->service->publicSearch($input)->paginate($input['per_page'] ?? 20)->withQueryString()->through(fn (RecipeMarketListing $listing) => $this->publicData($listing))];
     }
 
-    public function show(RecipeMarketListing $listing)
+    public function show(string $listing)
     {
-        if (! $this->service->publicQuery()->whereKey($listing->id)->exists()) {
-            abort(404);
-        }
+        $listing = $this->service->publicQuery()->where('public_identifier', $listing)->firstOrFail();
 
-        return ['data' => $this->publicData($this->service->publicQuery()->findOrFail($listing->id))];
+        return ['data' => $this->publicData($listing)];
     }
 
     public function showByToken(string $token)
@@ -49,7 +53,7 @@ class RecipeMarketController extends Controller
     public function store(Request $request, Recipe $recipe)
     {
         Gate::authorize('create', RecipeMarketListing::class);
-        $data = $request->validate(['recipe_version_id' => ['required', 'integer', 'exists:recipe_versions,id'], 'title' => ['required', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:10000']]);
+        $data = $request->validate(['recipe_version_id' => ['required', 'integer', 'exists:recipe_versions,id'], 'title' => ['required', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:10000'], 'tags' => ['sometimes', 'array', 'max:10'], 'tags.*' => ['string', 'max:50']]);
 
         return $this->idempotent($request, IdempotencyOperation::MarketListingCreate, 'RECIPE_MARKET_LISTING', null, fn () => ['data' => $this->service->create($data + ['recipe_id' => $recipe->id], $request->user())]);
     }
@@ -57,7 +61,7 @@ class RecipeMarketController extends Controller
     public function update(Request $request, RecipeMarketListing $listing)
     {
         Gate::authorize('update', $listing);
-        $data = $request->validate(['recipe_id' => ['sometimes', 'integer', 'exists:recipes,id'], 'recipe_version_id' => ['sometimes', 'integer', 'exists:recipe_versions,id'], 'title' => ['sometimes', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:10000']]);
+        $data = $request->validate(['recipe_id' => ['sometimes', 'integer', 'exists:recipes,id'], 'recipe_version_id' => ['sometimes', 'integer', 'exists:recipe_versions,id'], 'title' => ['sometimes', 'string', 'max:160'], 'description' => ['nullable', 'string', 'max:10000'], 'tags' => ['sometimes', 'array', 'max:10'], 'tags.*' => ['string', 'max:50']]);
 
         return $this->idempotent($request, IdempotencyOperation::MarketListingUpdate, 'RECIPE_MARKET_LISTING', $listing->id, fn () => ['data' => $this->service->update($listing, $data, $request->user())]);
     }
@@ -268,6 +272,7 @@ class RecipeMarketController extends Controller
     {
         return [
             'id' => $listing->id,
+            'public_identifier' => $listing->public_identifier,
             'status' => $listing->status,
             'title' => $listing->title,
             'description' => $listing->description,
@@ -275,6 +280,8 @@ class RecipeMarketController extends Controller
             'recipe' => $listing->recipe ? ['id' => $listing->recipe->id, 'name' => $listing->recipe->name, 'description' => $listing->recipe->description] : null,
             'recipe_version' => $listing->recipeVersion ? ['id' => $listing->recipeVersion->id, 'version_no' => $listing->recipeVersion->version_no, 'items' => $listing->recipeVersion->items->map(fn ($item) => ['ingredient_id' => $item->ingredient_id, 'ingredient_name' => $item->ingredient?->name, 'quantity' => $item->quantity, 'unit' => $item->unit ?? null])->values()] : null,
             'owner' => $listing->owner ? ['display_name' => $listing->owner->marketProfile?->display_name ?? $listing->owner->display_name, 'bio' => $listing->owner->marketProfile?->bio, 'icon_identifier' => $listing->owner->marketProfile?->icon_identifier, 'listing_count' => RecipeMarketListing::query()->where('owner_user_id', $listing->owner->id)->where('status', 'PUBLIC')->count()] : null,
+            'tags' => $listing->relationLoaded('tags') ? $listing->tags->pluck('tag')->values() : [],
+            'rating' => ['average' => null, 'count' => 0, 'distribution' => ['1' => 0, '2' => 0, '3' => 0, '4' => 0, '5' => 0]],
             'images' => $listing->relationLoaded('images') ? $listing->images->map(fn (RecipeMarketImage $image) => ['public_identifier' => $image->public_identifier, 'is_primary' => $image->is_primary, 'sort_order' => $image->sort_order, 'url' => URL::temporarySignedRoute('recipe-market.image.file', now()->addMinutes(5), ['image' => $image->id, 'variant' => 'display']), 'thumbnail_url' => URL::temporarySignedRoute('recipe-market.image.file', now()->addMinutes(5), ['image' => $image->id, 'variant' => 'thumbnail'])])->values() : [],
         ];
     }

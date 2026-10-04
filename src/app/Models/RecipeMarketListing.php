@@ -7,11 +7,19 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
-#[Fillable(['recipe_id', 'recipe_version_id', 'owner_user_id', 'title', 'description', 'status', 'published_at', 'unpublished_at', 'legacy_public', 'link_token_hash', 'link_token_issued_at', 'link_token_revoked_at', 'status_reason'])]
+#[Fillable(['recipe_id', 'recipe_version_id', 'owner_user_id', 'public_identifier', 'title', 'description', 'status', 'published_at', 'unpublished_at', 'legacy_public', 'link_token_hash', 'link_token_issued_at', 'link_token_revoked_at', 'status_reason'])]
 #[Hidden(['link_token_hash', 'link_token_revoked_at'])]
 class RecipeMarketListing extends Model
 {
+    protected static function booted(): void
+    {
+        static::creating(function (RecipeMarketListing $listing): void {
+            $listing->public_identifier ??= (string) Str::uuid();
+        });
+    }
+
     protected function casts(): array
     {
         return ['published_at' => 'datetime', 'unpublished_at' => 'datetime', 'link_token_issued_at' => 'datetime', 'link_token_revoked_at' => 'datetime', 'legacy_public' => 'boolean'];
@@ -55,6 +63,11 @@ class RecipeMarketListing extends Model
     public function images(): HasMany
     {
         return $this->hasMany(RecipeMarketImage::class);
+    }
+
+    public function tags(): HasMany
+    {
+        return $this->hasMany(RecipeMarketListingTag::class);
     }
 
     public function approvedReview(): HasMany

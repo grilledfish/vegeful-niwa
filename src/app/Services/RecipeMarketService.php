@@ -25,14 +25,31 @@ class RecipeMarketService
     public function publicQuery(): Builder
     {
         return RecipeMarketListing::query()
-            ->with(['recipe', 'recipeVersion.items.ingredient', 'owner.marketProfile', 'images' => fn ($query) => $query->where('status', 'READY')->orderBy('sort_order')])
+            ->with(['recipe', 'recipeVersion.items.ingredient', 'owner.marketProfile', 'tags', 'images' => fn ($query) => $query->where('status', 'READY')->orderBy('sort_order')])
             ->whereIn('status', ['PUBLIC', 'PUBLISHED'])
             ->whereHas('owner', fn (Builder $query) => $query->where('status', 'ACTIVE')->whereDoesntHave('marketProfile', fn (Builder $profile) => $profile->whereIn('status', ['SUSPENDED', 'DISABLED', 'DELETED', 'WITHDRAWN'])))
             ->where(function (Builder $query): void {
                 $query->whereIn('status', ['PUBLISHED'])->orWhere('legacy_public', true)->orWhereHas('reviews', fn (Builder $review) => $review->where('status', 'APPROVED')->whereColumn('recipe_version_id', 'recipe_market_listings.recipe_version_id'));
             })
-            ->whereHas('recipeVersion', fn (Builder $query) => $query->whereColumn('recipe_id', 'recipe_market_listings.recipe_id'))
-            ->latest('published_at');
+            ->whereHas('recipeVersion', fn (Builder $query) => $query->whereColumn('recipe_id', 'recipe_market_listings.recipe_id'));
+    }
+
+    public function publicSearch(array $filters): Builder
+    {
+        $query = $this->publicQuery()
+            ->when($filters['keyword'] ?? null, function (Builder $query, string $keyword): void {
+                $query->where(function (Builder $query) use ($keyword): void {
+                    $query->whereLike('title', '%'.$keyword.'%')->orWhereLike('description', '%'.$keyword.'%')->orWhereHas('recipe', fn (Builder $recipe) => $recipe->whereLike('name', '%'.$keyword.'%')->orWhereLike('description', '%'.$keyword.'%'));
+                });
+            })
+            ->when($filters['tag'] ?? null, fn (Builder $query, string $tag) => $query->whereHas('tags', fn (Builder $tags) => $tags->where('tag', $tag)))
+            ->when($filters['ingredient'] ?? null, fn (Builder $query, string $ingredient) => $query->whereHas('recipeVersion.items.ingredient', fn (Builder $ingredients) => $ingredients->whereLike('name', '%'.$ingredient.'%')))
+            ->when($filters['author'] ?? null, fn (Builder $query, string $author) => $query->whereHas('owner.marketProfile', fn (Builder $profile) => $profile->whereLike('display_name', '%'.$author.'%')));
+
+        return match ($filters['sort'] ?? 'newest') {
+            'rating' => $query->orderByDesc('published_at')->orderByDesc('id'),
+            default => $query->orderByDesc('published_at')->orderByDesc('id'),
+        };
     }
 
     public function acquire(RecipeMarketListing $listing, User $actor): RecipeAcquisition
@@ -80,6 +97,7 @@ class RecipeMarketService
                 'description' => $data['description'] ?? null,
                 'status' => 'DRAFT',
             ]);
+            $this->syncTags($listing, $data['tags'] ?? []);
             $this->audit->record(AuditAction::MarketListingCreate, 'RECIPE_MARKET_LISTING', $listing->id, [], $listing->only(['recipe_id', 'recipe_version_id', 'owner_user_id', 'title', 'description', 'status']), [], $actor);
 
             return $listing->fresh(['recipe', 'recipeVersion', 'owner']);
@@ -96,10 +114,22 @@ class RecipeMarketService
             [$recipe, $version] = $this->assertOwnership($data['recipe_id'] ?? $listing->recipe_id, $data['recipe_version_id'] ?? $listing->recipe_version_id, $actor);
             $before = $listing->only(['recipe_id', 'recipe_version_id', 'title', 'description', 'status']);
             $listing->update(['recipe_id' => $recipe->id, 'recipe_version_id' => $version->id, 'title' => $data['title'] ?? $listing->title, 'description' => $data['description'] ?? $listing->description]);
+            if (array_key_exists('tags', $data)) {
+                $this->syncTags($listing, $data['tags']);
+            }
             $this->audit->record(AuditAction::Update, 'RECIPE_MARKET_LISTING', $listing->id, $before, $listing->fresh()->only(['recipe_id', 'recipe_version_id', 'title', 'description', 'status']), [], $actor);
 
             return $listing->fresh(['recipe', 'recipeVersion', 'owner']);
         });
+    }
+
+    private function syncTags(RecipeMarketListing $listing, array $tags): void
+    {
+        $normalized = collect($tags)->map(fn (string $tag): string => mb_strtolower(trim($tag)))->filter()->unique()->values();
+        $listing->tags()->whereNotIn('tag', $normalized)->delete();
+        foreach ($normalized as $tag) {
+            $listing->tags()->firstOrCreate(['tag' => $tag]);
+        }
     }
 
     public function submit(RecipeMarketListing $listing, array $checklist, User $actor): RecipeMarketReview
