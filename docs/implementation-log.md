@@ -513,3 +513,11 @@
 - 公開APIはVISIBLEコメントだけを返し、非表示本文、通報者、内部ユーザー情報を公開しない。非公開Listing、無効ユーザーの投稿も拒否する。
 - Vue公開詳細にコメント投稿・一覧を追加した。
 - GitHub Actions run `37183461417`で全PHPUnit、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
+
+# Ticket 044 需要要因カレンダー（2026-10-04、完了）
+
+- 店舗×JST業務日×FORECAST/ACTUALを一意に保持し、曜日、天候、最低/最高気温、季節、イベント、販促、出所を記録するテーブルとAPIを追加した。
+- 予報と実績は上書きせず別レコードで保持する。UNIQUE、種別、曜日、気温順序をDB制約で保護した。
+- ADMIN/OWNER/BUYER向けの手入力・更新・一覧とCSV取込を実装し、CSVは行ごとにCREATED/UPDATED/FAILEDとエラーを返す。変更前後はAuditLogに記録する。
+- 外部天気は`WeatherProvider` interfaceとFake実装に分離し、本番接続は後続Ticketの境界とした。
+- GitHub Actions run `37183940567`で全315 tests、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
