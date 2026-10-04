@@ -29,11 +29,11 @@ return new class extends Migration
         });
 
         if (DB::getDriverName() === 'pgsql') {
-            DB::statement("ALTER TABLE recipe_market_reactions ADD CONSTRAINT recipe_market_reactions_rating_valid CHECK (rating IS NULL OR rating BETWEEN 1 AND 5)");
-            DB::statement("ALTER TABLE recipe_market_reactions ADD CONSTRAINT recipe_market_reactions_status_valid CHECK (rating_status IN ('NONE','ACTIVE','CANCELLED','HIDDEN'))");
+            DB::statement('ALTER TABLE recipe_market_reactions ADD CONSTRAINT recipe_market_reactions_rating_valid CHECK (rating IS NULL OR rating BETWEEN 1 AND 5)');
+            DB::statement('ALTER TABLE recipe_market_reactions ADD CONSTRAINT recipe_market_reactions_status_valid CHECK (rating_status IN (\'NONE\',\'ACTIVE\',\'CANCELLED\',\'HIDDEN\'))');
         } else {
-            DB::statement("CREATE TRIGGER recipe_market_reactions_check_insert BEFORE INSERT ON recipe_market_reactions WHEN (NEW.rating IS NOT NULL AND (NEW.rating < 1 OR NEW.rating > 5)) OR NEW.rating_status NOT IN ('NONE','ACTIVE','CANCELLED','HIDDEN') BEGIN SELECT RAISE(ABORT, 'invalid recipe market reaction'); END");
-            DB::statement("CREATE TRIGGER recipe_market_reactions_check_update BEFORE UPDATE ON recipe_market_reactions WHEN (NEW.rating IS NOT NULL AND (NEW.rating < 1 OR NEW.rating > 5)) OR NEW.rating_status NOT IN ('NONE','ACTIVE','CANCELLED','HIDDEN') BEGIN SELECT RAISE(ABORT, 'invalid recipe market reaction'); END");
+            DB::statement('CREATE TRIGGER recipe_market_reactions_check_insert BEFORE INSERT ON recipe_market_reactions WHEN (NEW.rating IS NOT NULL AND (NEW.rating < 1 OR NEW.rating > 5)) OR NEW.rating_status NOT IN (\'NONE\',\'ACTIVE\',\'CANCELLED\',\'HIDDEN\') BEGIN SELECT RAISE(ABORT, \'invalid recipe market reaction\'); END');
+            DB::statement('CREATE TRIGGER recipe_market_reactions_check_update BEFORE UPDATE ON recipe_market_reactions WHEN (NEW.rating IS NOT NULL AND (NEW.rating < 1 OR NEW.rating > 5)) OR NEW.rating_status NOT IN (\'NONE\',\'ACTIVE\',\'CANCELLED\',\'HIDDEN\') BEGIN SELECT RAISE(ABORT, \'invalid recipe market reaction\'); END');
         }
     }
 
