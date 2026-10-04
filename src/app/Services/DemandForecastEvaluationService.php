@@ -51,6 +51,7 @@ class DemandForecastEvaluationService
                 $hash = hash('sha256', json_encode($input, JSON_THROW_ON_ERROR));
                 if (DemandForecastEvaluation::query()->where(['forecast_item_id' => $item->id, 'input_hash' => $hash])->exists()) {
                     $replayed++;
+
                     continue;
                 }
                 $signed = bcsub((string) $actual->sold_quantity, $adopted, 3);
