@@ -70,6 +70,11 @@ class RecipeMarketListing extends Model
         return $this->hasMany(RecipeMarketListingTag::class)->orderBy('tag')->orderBy('id');
     }
 
+    public function reactions(): HasMany
+    {
+        return $this->hasMany(RecipeMarketReaction::class);
+    }
+
     public function approvedReview(): HasMany
     {
         return $this->reviews()->where('status', 'APPROVED')->latestOfMany('submission_no');

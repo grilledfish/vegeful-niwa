@@ -46,4 +46,8 @@ enum IdempotencyOperation: string
     case CustomerOrderAccept = 'CUSTOMER_ORDER_ACCEPT';
     case CustomerOrderStatusUpdate = 'CUSTOMER_ORDER_STATUS_UPDATE';
     case CustomerOrderCancel = 'CUSTOMER_ORDER_CANCEL';
+    case MarketFavoriteUpdate = 'MARKET_FAVORITE_UPDATE';
+    case MarketRatingUpdate = 'MARKET_RATING_UPDATE';
+    case MarketRatingCancel = 'MARKET_RATING_CANCEL';
+    case MarketReactionModerate = 'MARKET_REACTION_MODERATE';
 }

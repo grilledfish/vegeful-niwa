@@ -144,6 +144,9 @@ th { color: #526759; background: #f5f8f2; font-size: .75rem; }
 .market-card strong, .market-card small, .market-card > span:not(.market-card__placeholder) { padding-inline: 1rem; }
 .market-card__placeholder { display: grid; min-height: 8rem; place-items: center; color: #718078; background: #eef3ed; }
 .market-detail { max-width: 52rem; padding: clamp(1rem, 4vw, 2rem); border: 1px solid #dce5d8; border-radius: 1rem; background: white; }
+.market-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; margin-block: 1rem; }
+.market-actions button { min-width: 2.4rem; padding: .45rem .7rem; border: 1px solid #9dbda5; border-radius: .5rem; color: #356441; background: white; }
+.market-actions button.active { color: white; background: #397c4a; }
 
 @media (max-width: 48rem) {
     .foundation-grid { grid-template-columns: 1fr; }

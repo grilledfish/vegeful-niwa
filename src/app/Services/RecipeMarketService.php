@@ -25,7 +25,7 @@ class RecipeMarketService
     public function publicQuery(): Builder
     {
         return RecipeMarketListing::query()
-            ->with(['recipe', 'recipeVersion.items.ingredient', 'owner.marketProfile', 'tags', 'images' => fn ($query) => $query->where('status', 'READY')->orderBy('sort_order')])
+            ->with(['recipe', 'recipeVersion.items.ingredient', 'owner.marketProfile', 'tags', 'reactions' => fn ($query) => $query->where('rating_status', 'ACTIVE')->whereNotNull('rating'), 'images' => fn ($query) => $query->where('status', 'READY')->orderBy('sort_order')])
             ->whereIn('status', ['PUBLIC', 'PUBLISHED'])
             ->whereHas('owner', fn (Builder $query) => $query->where('status', 'ACTIVE')->whereDoesntHave('marketProfile', fn (Builder $profile) => $profile->whereIn('status', ['SUSPENDED', 'DISABLED', 'DELETED', 'WITHDRAWN'])))
             ->where(function (Builder $query): void {
@@ -47,7 +47,7 @@ class RecipeMarketService
             ->when($filters['author'] ?? null, fn (Builder $query, string $author) => $query->whereHas('owner.marketProfile', fn (Builder $profile) => $profile->whereLike('display_name', '%'.$author.'%')));
 
         return match ($filters['sort'] ?? 'newest') {
-            'rating' => $query->orderByDesc('published_at')->orderByDesc('id'),
+            'rating' => $query->withAvg(['reactions as rating_average' => fn (Builder $ratings) => $ratings->where('rating_status', 'ACTIVE')->whereNotNull('rating')], 'rating')->orderByDesc('rating_average')->orderByDesc('published_at')->orderByDesc('id'),
             default => $query->orderByDesc('published_at')->orderByDesc('id'),
         };
     }

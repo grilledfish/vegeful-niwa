@@ -270,6 +270,11 @@ class RecipeMarketController extends Controller
 
     private function publicData(RecipeMarketListing $listing): array
     {
+        $ratings = $listing->relationLoaded('reactions') ? $listing->reactions->pluck('rating')->filter(fn ($rating) => $rating !== null) : collect();
+        $count = $ratings->count();
+        $average = $count > 0 ? bcdiv((string) $ratings->sum(), (string) $count, 2) : null;
+        $distribution = collect(range(1, 5))->mapWithKeys(fn (int $rating): array => [(string) $rating => $ratings->filter(fn (int $value): bool => $value === $rating)->count()])->all();
+
         return [
             'id' => $listing->id,
             'public_identifier' => $listing->public_identifier,
@@ -281,7 +286,7 @@ class RecipeMarketController extends Controller
             'recipe_version' => $listing->recipeVersion ? ['id' => $listing->recipeVersion->id, 'version_no' => $listing->recipeVersion->version_no, 'items' => $listing->recipeVersion->items->map(fn ($item) => ['ingredient_id' => $item->ingredient_id, 'ingredient_name' => $item->ingredient?->name, 'quantity' => $item->quantity, 'unit' => $item->unit ?? null])->values()] : null,
             'owner' => $listing->owner ? ['display_name' => $listing->owner->marketProfile?->display_name ?? $listing->owner->display_name, 'bio' => $listing->owner->marketProfile?->bio, 'icon_identifier' => $listing->owner->marketProfile?->icon_identifier, 'listing_count' => RecipeMarketListing::query()->where('owner_user_id', $listing->owner->id)->where('status', 'PUBLIC')->count()] : null,
             'tags' => $listing->relationLoaded('tags') ? $listing->tags->pluck('tag')->values() : [],
-            'rating' => ['average' => null, 'count' => 0, 'distribution' => ['1' => 0, '2' => 0, '3' => 0, '4' => 0, '5' => 0]],
+            'rating' => ['average' => $average, 'count' => $count, 'distribution' => $distribution],
             'images' => $listing->relationLoaded('images') ? $listing->images->map(fn (RecipeMarketImage $image) => ['public_identifier' => $image->public_identifier, 'is_primary' => $image->is_primary, 'sort_order' => $image->sort_order, 'url' => URL::temporarySignedRoute('recipe-market.image.file', now()->addMinutes(5), ['image' => $image->id, 'variant' => 'display']), 'thumbnail_url' => URL::temporarySignedRoute('recipe-market.image.file', now()->addMinutes(5), ['image' => $image->id, 'variant' => 'thumbnail'])])->values() : [],
         ];
     }

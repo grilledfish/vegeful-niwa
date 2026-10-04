@@ -1,6 +1,6 @@
 <script setup>
 import { onMounted, reactive, ref } from 'vue';
-import { apiClient } from '../services/api/client';
+import { apiClient, newIdempotencyKey } from '../services/api/client';
 
 const filters = reactive({ keyword: '', tag: '', ingredient: '', author: '', sort: 'newest' });
 const listings = ref([]);
@@ -8,6 +8,8 @@ const selected = ref(null);
 const meta = ref(null);
 const loading = ref(false);
 const error = ref('');
+const favorite = ref(false);
+const myRating = ref(null);
 
 function query(page = 1) {
     const params = new URLSearchParams({ page: String(page), per_page: '12' });
@@ -29,6 +31,22 @@ async function show(listing) {
     catch (e) { error.value = e.message; } finally { loading.value = false; }
 }
 
+async function updateFavorite() {
+    const enabled = !favorite.value;
+    try {
+        await apiClient.put(`/api/recipe-market/${selected.value.id}/favorite`, { enabled }, { headers: { 'Idempotency-Key': newIdempotencyKey() } });
+        favorite.value = enabled;
+    } catch (e) { error.value = e.message; }
+}
+
+async function updateRating(rating) {
+    try {
+        await apiClient.put(`/api/recipe-market/${selected.value.id}/rating`, { rating }, { headers: { 'Idempotency-Key': newIdempotencyKey() } });
+        myRating.value = rating;
+        await show(selected.value);
+    } catch (e) { error.value = e.message; }
+}
+
 onMounted(() => load());
 </script>
 
@@ -43,6 +61,8 @@ onMounted(() => load());
         <p v-if="error" class="error-message" role="alert">{{ error }}</p><p v-if="loading" role="status">読み込み中…</p>
         <article v-if="selected" class="market-detail">
             <button type="button" @click="selected = null">一覧へ戻る</button><h2>{{ selected.title }}</h2><p>{{ selected.description }}</p><p><b>作者:</b> {{ selected.owner?.display_name }}</p>
+            <div class="market-actions"><button type="button" @click="updateFavorite">{{ favorite ? 'お気に入り解除' : 'お気に入り' }}</button><span>評価:</span><button v-for="rating in 5" :key="rating" type="button" :class="{ active: myRating === rating }" @click="updateRating(rating)">{{ rating }}</button></div>
+            <p>平均評価: {{ selected.rating?.average ?? '未評価' }}（{{ selected.rating?.count ?? 0 }}件）</p>
             <img v-if="selected.images?.[0]" :src="selected.images[0].url" :alt="selected.title" /><h3>材料・分量</h3>
             <ul><li v-for="item in selected.recipe_version?.items" :key="item.ingredient_name">{{ item.ingredient_name }} {{ item.quantity }} {{ item.unit }}</li></ul>
         </article>

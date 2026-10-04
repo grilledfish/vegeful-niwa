@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\ReceiptController;
 use App\Http\Controllers\Api\RecipeController;
 use App\Http\Controllers\Api\RecipeIngredientController;
 use App\Http\Controllers\Api\RecipeMarketController;
+use App\Http\Controllers\Api\RecipeMarketReactionController;
 use App\Http\Controllers\Api\RecipeVersionController;
 use App\Http\Controllers\Api\RecipeVersionItemController;
 use App\Http\Controllers\Api\ReorderPurchaseController;
@@ -157,6 +158,11 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('recipe-market/{listing}/link-token/rotate', [RecipeMarketController::class, 'rotateToken']);
     Route::post('recipe-market/{listing}/acquire', [RecipeMarketController::class, 'acquire']);
     Route::get('my/recipe-acquisitions', [RecipeMarketController::class, 'mine']);
+    Route::put('recipe-market/{listing}/favorite', [RecipeMarketReactionController::class, 'favorite']);
+    Route::put('recipe-market/{listing}/rating', [RecipeMarketReactionController::class, 'rating']);
+    Route::delete('recipe-market/{listing}/rating', [RecipeMarketReactionController::class, 'cancelRating']);
+    Route::get('my/recipe-market-reactions', [RecipeMarketReactionController::class, 'mine']);
+    Route::post('recipe-market/reactions/{reaction}/moderate', [RecipeMarketReactionController::class, 'moderate']);
 });
 
 Route::get('recipe-market/{listing}', [RecipeMarketController::class, 'show']);
