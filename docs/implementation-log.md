@@ -487,3 +487,12 @@
 - ADR-038へ評価1〜5、1人1評価、自作評価禁止、コメント24時間編集、店舗×商品×JST業務日の予測単位、同曜日中央値の初期案、snapshot/Fallback方針を記録した。
 - 業務日切替、営業/休業日、最低データ日数、異常値、補正係数、新商品Fallback、許容誤差は承認待ちとし、ルール版で変更可能な境界にした。
 - 本Ticketで業務テーブルとアプリケーションコードは変更していない。高度AI、自動発注、マーケット決済、売上分配は対象外のままとした。
+
+# Ticket 041 公開レシピ検索・詳細（2026-10-04、完了）
+
+- ListingのUUID公開識別子と正規化タグをforward migrationで追加し、既存Listingにも公開識別子を付与した。
+- 未認証で利用できる公開一覧・詳細APIを追加し、キーワード、タグ、材料、作者、新着/評価ソート、安定ページネーションに対応した。評価ソートはTicket 042の集計導入まで新着順を安定Fallbackとする。
+- PUBLIC、ACTIVE作者/Profile、対象版APPROVED審査を公開条件とし、LINK/PRIVATE/SUSPENDED/ARCHIVED、無効作者、未審査版を検索結果から除外した。
+- 公開Resourceはレシピ材料・分量、説明、READY画像、作者公開Profile、評価集計枠、公開日を返し、login ID、email、storage key、原価・粗利・仕入単価を返さない。
+- VueへPC/スマートフォン対応のS22検索・一覧・詳細画面を追加した。
+- GitHub Actions run `37182125893`で全306 tests / 1629 assertions、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
