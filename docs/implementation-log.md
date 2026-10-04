@@ -560,3 +560,10 @@
 - Ticket 040〜048の実装、専用Feature Test、ADR/ロードマップ、実装ログを確認した。
 - 承認待ちの外部天気接続、業務日切替時刻、営業/休業日マスタ、係数改定はルール版とProvider境界に留め、独断で本番接続・0需要化していない。
 - 高度AI、自動発注、マーケット決済、売上分配は対象外のままとした。
+
+# RM-FL-004 Flutter基盤（2026-10-04、実装中）
+
+- `mobile/`にFlutterプロジェクト基盤を追加し、Riverpod、go_router、Dio、secure storageを採用した。
+- 環境別API URL、release時HTTPS検証、Bearer token・日本語・アプリ版・端末種別・request_id・Idempotency-Keyの共通処理を追加した。
+- 認証状態、ログイン画面、4領域の下部ナビゲーション、共通エラー分類とrequest_id表示を実装した。
+- GitHub ActionsへFlutter 3.35.4のformat、analyze、test品質ゲートを追加した。

@@ -1,0 +1,25 @@
+# ベジフル丹羽 レシピマーケット
+
+Flutter製のiOS / Android向けレシピマーケットアプリです。Laravel APIを唯一の業務ルール実行主体とし、アプリは表示・入力・端末セッション管理を担当します。
+
+## 開発
+
+Flutter stableを使用します。API URLはビルド時に指定し、未指定の場合はローカル開発値を使用します。
+
+```bash
+flutter pub get
+flutter run --dart-define=API_BASE_URL=https://staging.example.jp/api/v1/mobile
+```
+
+本番ではHTTPS URLだけを受け付けます。認証情報はsecure storageへ保存し、ログへ出力しません。
+
+## 品質確認
+
+```bash
+dart format --output=none --set-exit-if-changed .
+flutter analyze
+flutter test
+flutter build appbundle --release --dart-define=API_BASE_URL=https://api.example.jp/api/v1/mobile
+flutter build ipa --release --no-codesign --dart-define=API_BASE_URL=https://api.example.jp/api/v1/mobile
+```
+
