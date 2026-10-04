@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\CustomerOrderController;
 use App\Http\Controllers\Api\DailyOperationsController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\DemandFactorCalendarController;
+use App\Http\Controllers\Api\DemandAggregateController;
 use App\Http\Controllers\Api\DirectPurchaseController;
 use App\Http\Controllers\Api\IngredientController;
 use App\Http\Controllers\Api\InventoryAdjustmentController;
@@ -47,6 +48,9 @@ Route::get('recipe-market/images/{image}/file/{variant}', [RecipeMarketControlle
 Route::get('recipe-market/link/{token}', [RecipeMarketController::class, 'showByToken']);
 
 Route::middleware('auth:sanctum')->group(function (): void {
+    Route::post('demand-aggregates/rebuild', [DemandAggregateController::class, 'rebuild']);
+    Route::get('demand-aggregates.csv', [DemandAggregateController::class, 'csv']);
+    Route::get('demand-aggregates', [DemandAggregateController::class, 'index']);
     Route::post('demand-factors/import', [DemandFactorCalendarController::class, 'import']);
     Route::apiResource('demand-factors', DemandFactorCalendarController::class, ['parameters' => ['demand-factors' => 'demandFactor']])->only(['index', 'store', 'update']);
     Route::get('stores', [StorePickupController::class, 'stores']);
