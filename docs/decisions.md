@@ -476,3 +476,15 @@
 - 商品の`selling_price`は税込売価の正本とし、注文時のProductとRecipeVersionの組合せをsnapshot保存する。計算はBCMathのみを使う。
 - 実決済事業者、部分返金、外部通知、アレルゲンマスタ、個人情報の新規収集は承認待ちとし、独断で実装しない。
 - 注文は決済前にStockMovementを作成せず、決済後のSale変換は既存販売確定のtransaction・原価snapshot・逆仕訳を再利用する。
+
+## ADR-038: Ticket 040 Phase 03の公開コミュニティと需要予測の境界
+
+- 状態: 暂定採用
+- 決定日: 2026-10-04
+- 公開検索は`recipe_market_listings`のPUBLIC、ACTIVE作者/Profile、対象RecipeVersionのAPPROVED審査を必須とする。LINKは検索対象外。公開画像はREADYのみとし、READY画像のないListingは詳細の画像配列を空で返すが、検索結果自体は非表示にしない。公開読取は未認証にも許可する。
+- 評価は1〜5の整数、Listing×Userで1件、自作評価禁止、論理取消とする。お気に入りは評価と独立した冪等操作とする。平均値はDB numeric / BCMathを使い、binary floatを正本にしない。
+- コメントは単階層、表示/本人非表示/運営非表示を状態で保持し、更新前本文を履歴へ保存する。本人編集期間は24時間を初期値とし、運営非表示は理由とAuditLogを必須とする。
+- 予測単位は店舗×商品×JST業務日。販売実績はCONFIRMEDかつ非CANCELLEDの`sales` / `sale_items`、在庫は`stock_movements`をそれぞれ正本とし、0需要と欠損は区別する。
+- 初期予測ルールは同曜日の直近8有効日の中央値、最低4日、係数未登録=1.0000とし、ルール版、参照期間、入力、係数、丸め前後をsnapshotする。係数値、異常値、業務日切替、許容誤差は承認待ちで、変更は新ルール版で行う。
+- 発注推奨は既存の推奨→担当者修正→承認→Purchase/FAXを維持する。商品予測→材料需要の変換は実行時の有効RecipeVersionと材料量をsnapshotし、予測不可時は理由付きで旧方式/手入力へFallbackする。自動発注は行わない。
+- 詳細な正本、個人情報境界、migration順序、テスト方針、承認待ちは`docs/phase03-roadmap.md`を正本とする。

@@ -479,3 +479,11 @@
 - Vueにレスポンシブなモバイル運用画面を追加し、既存の日次運用、在庫警告、レシピ、監査ログ、各業務画面へ導線を提供する。コンソール専用の更新APIは作成していない。
 - 参照はADMIN / OWNER / REVIEWERに限定し、既存テーブルと在庫集計Serviceを正本として再利用した。
 - Docker検証: 専用1 test / 6 assertions、全304 tests / 1617 assertions成功、Pint 358 files成功、`npm run build`成功、`git diff --check`成功。
+
+# Ticket 040 Phase 03基盤調査・仕様固定（2026-10-04、完了）
+
+- 既存のListing、審査、通報、Profile、画像、取得/販売snapshot、Sale、OrderRecommendationのmigration、Model、Service、Policy、API、Feature Testを横断調査した。
+- `docs/phase03-roadmap.md`を追加し、Phase 02/03境界、データ正本、公開可否、個人情報境界、状態・権限、Ticket 041〜048のmigration依存順とテスト方針を固定した。
+- ADR-038へ評価1〜5、1人1評価、自作評価禁止、コメント24時間編集、店舗×商品×JST業務日の予測単位、同曜日中央値の初期案、snapshot/Fallback方針を記録した。
+- 業務日切替、営業/休業日、最低データ日数、異常値、補正係数、新商品Fallback、許容誤差は承認待ちとし、ルール版で変更可能な境界にした。
+- 本Ticketで業務テーブルとアプリケーションコードは変更していない。高度AI、自動発注、マーケット決済、売上分配は対象外のままとした。
