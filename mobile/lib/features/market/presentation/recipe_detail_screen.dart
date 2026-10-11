@@ -43,7 +43,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       ref.invalidate(listingProvider(widget.publicId));
       ref.invalidate(marketListingsProvider);
       ref.invalidate(acquisitionsProvider);
-      if (mounted)
+      if (mounted) {
         await showDialog<void>(
             context: context,
             builder: (context) => AlertDialog(
@@ -57,7 +57,8 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                         onPressed: () => Navigator.pop(context),
                         child: const Text('閉じる'))
                   ],
-                ));
+            ));
+      }
     } finally {
       if (mounted) setState(() => _acquiring = false);
     }
@@ -170,3 +171,4 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     );
   }
 }
+
