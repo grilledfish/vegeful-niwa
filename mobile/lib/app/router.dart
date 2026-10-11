@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/acquisitions/presentation/acquisitions_screen.dart';
 import '../features/auth/presentation/auth_controller.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
-import '../features/acquisitions/presentation/acquisitions_screen.dart';
 import '../features/home/presentation/home_shell.dart';
 import '../features/listings/presentation/listings_screen.dart';
 import '../features/market/domain/market_models.dart';
