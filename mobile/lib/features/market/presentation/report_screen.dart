@@ -75,4 +75,3 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
         ),
       );
 }
-

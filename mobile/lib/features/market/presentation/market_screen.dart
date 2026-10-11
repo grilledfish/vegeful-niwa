@@ -146,4 +146,3 @@ class _EmptyMarket extends StatelessWidget {
         ],
       );
 }
-
