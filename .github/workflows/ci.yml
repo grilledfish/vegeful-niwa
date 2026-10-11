@@ -11,7 +11,7 @@ on:
       - feature/flutter-recipe-market
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -100,6 +100,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: feature/flutter-recipe-market
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -116,11 +118,13 @@ jobs:
           dart format .
           git diff --binary > /tmp/dart-format.patch
 
-      - name: Upload formatting patch
-        uses: actions/upload-artifact@v4
-        with:
-          name: dart-format-patch
-          path: /tmp/dart-format.patch
+      - name: Commit formatting
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add .
+          git diff --cached --quiet || git commit -m "Apply canonical Dart formatting"
+          git push origin HEAD:feature/flutter-recipe-market
 
       - name: Analyze
         run: flutter analyze
