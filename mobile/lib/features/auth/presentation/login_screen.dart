@@ -14,8 +14,8 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController();
-  final _password = TextEditingController();
+  final _email = TextEditingController(text: 'demo@vegeful.jp');
+  final _password = TextEditingController(text: 'password');
 
   @override
   void dispose() {
@@ -88,6 +88,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Text(AppStrings.login),
+                    ),
+                    const SizedBox(height: 12),
+                    const Text(
+                      '既定ではデモモードです。入力済みの情報でログインできます。',
+                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),

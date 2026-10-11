@@ -4,9 +4,16 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/presentation/auth_controller.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
+import '../features/acquisitions/presentation/acquisitions_screen.dart';
 import '../features/home/presentation/home_shell.dart';
+import '../features/listings/presentation/listings_screen.dart';
+import '../features/market/domain/market_models.dart';
 import '../features/market/presentation/market_screen.dart';
-import '../l10n/app_strings.dart';
+import '../features/market/presentation/recipe_detail_screen.dart';
+import '../features/market/presentation/report_screen.dart';
+import '../features/points/presentation/points_screen.dart';
+import '../features/profile/presentation/profile_screen.dart';
+import '../features/settings/presentation/settings_screens.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authControllerProvider);
@@ -43,8 +50,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/acquisitions',
-                builder: (context, state) => const PlaceholderFeatureScreen(
-                    title: AppStrings.acquisitions),
+                builder: (context, state) => const AcquisitionsScreen(),
               ),
             ],
           ),
@@ -52,8 +58,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/listings',
-                builder: (context, state) =>
-                    const PlaceholderFeatureScreen(title: AppStrings.listings),
+                builder: (context, state) => const ListingsScreen(),
               ),
             ],
           ),
@@ -61,12 +66,50 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: '/my-page',
-                builder: (context, state) =>
-                    const PlaceholderFeatureScreen(title: AppStrings.myPage),
+                builder: (context, state) => const ProfileScreen(),
               ),
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: '/market/:id',
+        builder: (context, state) =>
+            RecipeDetailScreen(publicId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/market/:id/report',
+        builder: (context, state) =>
+            ReportScreen(publicId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/listing/new',
+        builder: (context, state) => const ListingFormScreen(),
+      ),
+      GoRoute(
+        path: '/listing/edit',
+        builder: (context, state) => const ListingFormScreen(),
+      ),
+      GoRoute(
+        path: '/listing/:id',
+        builder: (context, state) =>
+            ListingDetailScreen(item: state.extra! as MyListing),
+      ),
+      GoRoute(
+        path: '/profile/edit',
+        builder: (context, state) => const ProfileEditScreen(),
+      ),
+      GoRoute(
+        path: '/points',
+        builder: (context, state) => const PointsScreen(),
+      ),
+      GoRoute(
+        path: '/sessions',
+        builder: (context, state) => const SessionsScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
       ),
     ],
   );

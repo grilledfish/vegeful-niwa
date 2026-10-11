@@ -1,6 +1,6 @@
 # ベジフル丹羽 レシピマーケット
 
-Flutter製のiOS / Android向けレシピマーケットアプリです。Laravel APIを唯一の業務ルール実行主体とし、アプリは表示・入力・端末セッション管理を担当します。
+Flutter製のiOS / Android向けレシピマーケットアプリです。Laravel APIを唯一の業務ルール実行主体とし、アプリは表示・入力・端末セッション管理を担当します。モバイルAPI完成前でも全画面を確認できるデモRepositoryを既定で使用します。
 
 ## 開発
 
@@ -8,7 +8,13 @@ Flutter stableを使用します。API URLはビルド時に指定し、未指�
 
 ```bash
 flutter pub get
-flutter run --dart-define=API_BASE_URL=https://staging.example.jp/api/v1/mobile
+flutter run
+```
+
+デモログインは `demo@vegeful.jp` / `password` です。実API接続時は `USE_DEMO=false` とAPI URLを指定します。
+
+```bash
+flutter run --dart-define=USE_DEMO=false --dart-define=API_BASE_URL=https://staging.example.jp/api/v1/mobile
 ```
 
 本番ではHTTPS URLだけを受け付けます。認証情報はsecure storageへ保存し、ログへ出力しません。

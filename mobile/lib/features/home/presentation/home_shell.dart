@@ -10,7 +10,6 @@ class HomeShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text(AppStrings.appName)),
         body: navigationShell,
         bottomNavigationBar: NavigationBar(
           selectedIndex: navigationShell.currentIndex,
@@ -33,13 +32,4 @@ class HomeShell extends StatelessWidget {
           ],
         ),
       );
-}
-
-class PlaceholderFeatureScreen extends StatelessWidget {
-  const PlaceholderFeatureScreen({required this.title, super.key});
-
-  final String title;
-
-  @override
-  Widget build(BuildContext context) => Center(child: Text('$titleを読み込みます'));
 }

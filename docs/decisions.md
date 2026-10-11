@@ -1,5 +1,15 @@
 # 設計判断記録
 
+## ADR-040: FlutterデモMVPのRepository切替
+
+- 状態: 暫定採用
+- 決定日: 2026-10-11
+- 論点: モバイル認証・マーケットAPIの正式契約が未完成だが、指示書の画面遷移と受入フローを端末で確認できる必要がある。
+- 仮決定: `USE_DEMO` dart-defineを設け、未指定時はメモリ上のデモRepositoryを使用する。実API検証・本番ビルドでは `USE_DEMO=false` とHTTPSの `API_BASE_URL` を必須指定する。
+- 判断理由: 未確定のAPI応答を実装済み契約として固定せず、Flutter UIと既存のDio・secure storage基盤を並行して検証するため。
+- 影響範囲: 認証、マーケット、取得、出品、申告、プロフィール、ポイント、端末管理。
+- 今後の確認: OpenAPI承認後に各デモRepositoryをAPI Adapterへ置換し、本番ビルドでデモモードを禁止する。
+
 ## ADR-039: Flutterレシピマーケット初期構成
 
 - 状態: 暫定採用

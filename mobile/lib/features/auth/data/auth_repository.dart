@@ -12,6 +12,32 @@ abstract interface class AuthRepository {
   Future<void> logout();
 }
 
+class DemoAuthRepository implements AuthRepository {
+  bool _signedIn = false;
+
+  @override
+  Future<AppUser?> restore() async => _signedIn
+      ? const AppUser(
+          id: 'demo-user',
+          name: 'にわ みどり',
+          email: 'demo@vegeful.jp',
+        )
+      : null;
+
+  @override
+  Future<AppUser> login({required String email, required String password}) async {
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (!email.contains('@') || password.length < 8) {
+      throw const FormatException('メールアドレスまたはパスワードを確認してください。');
+    }
+    _signedIn = true;
+    return AppUser(id: 'demo-user', name: 'にわ みどり', email: email.trim());
+  }
+
+  @override
+  Future<void> logout() async => _signedIn = false;
+}
+
 class ApiAuthRepository implements AuthRepository {
   ApiAuthRepository({required ApiClient client, required TokenStore tokenStore})
       : _client = client,

@@ -568,3 +568,11 @@
 - 認証状態、ログイン画面、4領域の下部ナビゲーション、共通エラー分類とrequest_id表示を実装した。
 - GitHub ActionsへFlutter 3.35.4のformat、analyze、test品質ゲートを追加した。
 - GitHub Actions run `37191262999`でFlutter format、analyze、全test、PHPUnit 324 tests、Pint、Frontend production buildが成功した。
+
+# RM-FL-005〜011 FlutterデモMVP（2026-10-11、完了）
+
+- モバイルAPI完成前でも受入フローを確認できるデモRepositoryを追加し、実API接続は `USE_DEMO=false` で既存のDio・secure storage基盤へ切り替え可能にした。
+- 公開レシピ一覧・詳細、無料取得、取得履歴、申告、出品一覧・編集・同意・提出、プロフィール、ポイント、端末管理、設定の画面を4領域のナビゲーションへ統合した。
+- 取得操作は重複しないデモ実装とし、ポイントを消費しない表示、出品状態の日本語表示、空状態・通信エラー・再読込、主要なアクセシビリティ表示を追加した。
+- LaravelモバイルAPI、画像アップロード、共有リンク、実端末失効はバックエンド契約確定後にデモRepositoryから差し替える。
+- DemoMarketRepositoryの取得冪等性と公開レシピ材料データのUnit testを追加した。
