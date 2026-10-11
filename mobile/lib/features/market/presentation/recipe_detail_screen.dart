@@ -45,19 +45,26 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       ref.invalidate(acquisitionsProvider);
       if (mounted) {
         await showDialog<void>(
-            context: context,
-            builder: (context) => AlertDialog(
-                  icon: const Icon(Icons.check_circle,
-                      size: 48, color: Color(0xFF236A4A)),
-                  title: const Text('取得しました'),
-                  content: const Text('「取得済み」からいつでも確認できます。',
-                      textAlign: TextAlign.center),
-                  actions: [
-                    TextButton(
-                        onPressed: () => Navigator.pop(context),
-                        child: const Text('閉じる'))
-                  ],
-            ));
+          context: context,
+          builder: (context) => AlertDialog(
+            icon: const Icon(
+              Icons.check_circle,
+              size: 48,
+              color: Color(0xFF236A4A),
+            ),
+            title: const Text('取得しました'),
+            content: const Text(
+              '「取得済み」からいつでも確認できます。',
+              textAlign: TextAlign.center,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('閉じる'),
+              )
+            ],
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _acquiring = false);
