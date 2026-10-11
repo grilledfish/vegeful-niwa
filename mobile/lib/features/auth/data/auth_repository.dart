@@ -25,7 +25,8 @@ class DemoAuthRepository implements AuthRepository {
       : null;
 
   @override
-  Future<AppUser> login({required String email, required String password}) async {
+  Future<AppUser> login(
+      {required String email, required String password}) async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
     if (!email.contains('@') || password.length < 8) {
       throw const FormatException('メールアドレスまたはパスワードを確認してください。');

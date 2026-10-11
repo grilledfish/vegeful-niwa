@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class AsyncValueView<T> extends StatelessWidget {
-  const AsyncValueView({required this.value, required this.data, required this.onRetry, super.key});
+  const AsyncValueView(
+      {required this.value,
+      required this.data,
+      required this.onRetry,
+      super.key});
   final AsyncValue<T> value;
   final Widget Function(T value) data;
   final VoidCallback onRetry;
@@ -17,15 +21,17 @@ class AsyncValueView<T> extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.cloud_off_outlined, size: 48),
               const SizedBox(height: 12),
-              const Text('読み込めませんでした', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const Text('読み込めませんでした',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
               const SizedBox(height: 8),
               Text(error.toString(), textAlign: TextAlign.center),
               const SizedBox(height: 16),
-              OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh), label: const Text('もう一度試す')),
+              OutlinedButton.icon(
+                  onPressed: onRetry,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('もう一度試す')),
             ]),
           ),
         ),
       );
 }
-
-

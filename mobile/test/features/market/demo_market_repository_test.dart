@@ -4,8 +4,10 @@ import 'package:vegeful_recipe_market/features/market/data/demo_market_repositor
 void main() {
   test('取得を再送しても履歴は重複しない', () async {
     final repository = DemoMarketRepository();
-    await repository.acquire('recipe-tomato-001', idempotencyKey: 'same-operation');
-    await repository.acquire('recipe-tomato-001', idempotencyKey: 'same-operation');
+    await repository.acquire('recipe-tomato-001',
+        idempotencyKey: 'same-operation');
+    await repository.acquire('recipe-tomato-001',
+        idempotencyKey: 'same-operation');
     final acquired = await repository.fetchAcquisitions();
     expect(acquired, hasLength(1));
     expect(acquired.single.isAcquired, isTrue);
@@ -18,5 +20,3 @@ void main() {
     expect(listings.first.ingredients, isNotEmpty);
   });
 }
-
-

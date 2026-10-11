@@ -1,5 +1,6 @@
 class IngredientItem {
-  const IngredientItem({required this.name, required this.quantity, required this.unit});
+  const IngredientItem(
+      {required this.name, required this.quantity, required this.unit});
   final String name;
   final String quantity;
   final String unit;
@@ -41,7 +42,16 @@ class RecipeListing {
       );
 }
 
-enum ListingStatus { draft, reviewing, changesRequested, approved, published, hidden, suspended, archived }
+enum ListingStatus {
+  draft,
+  reviewing,
+  changesRequested,
+  approved,
+  published,
+  hidden,
+  suspended,
+  archived
+}
 
 extension ListingStatusLabel on ListingStatus {
   String get label => switch (this) {
@@ -72,10 +82,9 @@ class MyListing {
 }
 
 class PointEntry {
-  const PointEntry({required this.label, required this.amount, required this.occurredAt});
+  const PointEntry(
+      {required this.label, required this.amount, required this.occurredAt});
   final String label;
   final int amount;
   final DateTime occurredAt;
 }
-
-

@@ -11,7 +11,8 @@ class DemoMarketRepository implements MarketRepository {
       description: '旬のトマトの甘みを引き立てる、さっぱりした作り置きマリネです。',
       ownerName: 'にわ みどり',
       ownerBio: '畑の野菜を毎日の食卓へ。旬を大切にしたレシピを紹介しています。',
-      imageUrl: 'https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=1200&q=80',
+      imageUrl:
+          'https://images.unsplash.com/photo-1546094096-0df4bcaaa337?auto=format&fit=crop&w=1200&q=80',
       ingredients: const [
         IngredientItem(name: '完熟トマト', quantity: '3', unit: '個'),
         IngredientItem(name: '玉ねぎ', quantity: '1/4', unit: '個'),
@@ -26,7 +27,8 @@ class DemoMarketRepository implements MarketRepository {
       description: '素材の味を活かした、やさしく濃厚なスープ。朝食にもおすすめです。',
       ownerName: '野菜キッチン',
       ownerBio: '野菜中心の手軽な家庭料理を研究しています。',
-      imageUrl: 'https://images.unsplash.com/photo-1476718406336-bb5a9690ee2a?auto=format&fit=crop&w=1200&q=80',
+      imageUrl:
+          'https://images.unsplash.com/photo-1476718406336-bb5a9690ee2a?auto=format&fit=crop&w=1200&q=80',
       ingredients: const [
         IngredientItem(name: 'かぼちゃ', quantity: '300', unit: 'g'),
         IngredientItem(name: '玉ねぎ', quantity: '1/2', unit: '個'),
@@ -40,7 +42,8 @@ class DemoMarketRepository implements MarketRepository {
       description: '香ばしく焼いたなすに、生姜とねぎのたれをたっぷり。',
       ownerName: '季節の台所',
       ownerBio: '四季を味わうシンプルな献立。',
-      imageUrl: 'https://images.unsplash.com/photo-1625943555419-56a2cb596640?auto=format&fit=crop&w=1200&q=80',
+      imageUrl:
+          'https://images.unsplash.com/photo-1625943555419-56a2cb596640?auto=format&fit=crop&w=1200&q=80',
       ingredients: const [
         IngredientItem(name: 'なす', quantity: '4', unit: '本'),
         IngredientItem(name: 'しょうが', quantity: '1', unit: '片'),
@@ -53,7 +56,10 @@ class DemoMarketRepository implements MarketRepository {
   @override
   Future<List<RecipeListing>> fetchListings() async {
     await Future<void>.delayed(const Duration(milliseconds: 450));
-    return _listings.map((item) => item.copyWith(isAcquired: _acquiredIds.contains(item.publicId))).toList();
+    return _listings
+        .map((item) =>
+            item.copyWith(isAcquired: _acquiredIds.contains(item.publicId)))
+        .toList();
   }
 
   @override
@@ -61,24 +67,41 @@ class DemoMarketRepository implements MarketRepository {
       (await fetchListings()).firstWhere((item) => item.publicId == publicId);
 
   @override
-  Future<void> acquire(String publicId, {required String idempotencyKey}) async {
+  Future<void> acquire(String publicId,
+      {required String idempotencyKey}) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!_acquiredIds.contains(publicId)) _acquiredIds.add(publicId);
   }
 
   @override
   Future<List<RecipeListing>> fetchAcquisitions() async =>
-      (await fetchListings()).where((item) => _acquiredIds.contains(item.publicId)).toList();
+      (await fetchListings())
+          .where((item) => _acquiredIds.contains(item.publicId))
+          .toList();
 
   @override
   Future<List<MyListing>> fetchMyListings() async => [
-        MyListing(publicId: 'mine-1', title: '畑のラタトゥイユ', status: ListingStatus.published, updatedAt: DateTime(2026, 10, 9)),
-        MyListing(publicId: 'mine-2', title: '里芋の和風グラタン', status: ListingStatus.changesRequested, updatedAt: DateTime(2026, 10, 7), reviewMessage: '主画像について、料理全体が分かる写真へ変更してください。'),
-        MyListing(publicId: 'mine-3', title: '春菊のごま和え', status: ListingStatus.draft, updatedAt: DateTime(2026, 10, 3)),
+        MyListing(
+            publicId: 'mine-1',
+            title: '畑のラタトゥイユ',
+            status: ListingStatus.published,
+            updatedAt: DateTime(2026, 10, 9)),
+        MyListing(
+            publicId: 'mine-2',
+            title: '里芋の和風グラタン',
+            status: ListingStatus.changesRequested,
+            updatedAt: DateTime(2026, 10, 7),
+            reviewMessage: '主画像について、料理全体が分かる写真へ変更してください。'),
+        MyListing(
+            publicId: 'mine-3',
+            title: '春菊のごま和え',
+            status: ListingStatus.draft,
+            updatedAt: DateTime(2026, 10, 3)),
       ];
 
   @override
-  Future<void> report(String publicId, String reason, String detail, {required String idempotencyKey}) async {
+  Future<void> report(String publicId, String reason, String detail,
+      {required String idempotencyKey}) async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
   }
 
@@ -87,9 +110,11 @@ class DemoMarketRepository implements MarketRepository {
 
   @override
   Future<List<PointEntry>> fetchPointLedger() async => [
-        PointEntry(label: 'キャンペーン付与', amount: 200, occurredAt: DateTime(2026, 10, 1)),
-        PointEntry(label: 'アンケート回答', amount: 50, occurredAt: DateTime(2026, 9, 22)),
-        PointEntry(label: '景品交換', amount: -500, occurredAt: DateTime(2026, 9, 10)),
+        PointEntry(
+            label: 'キャンペーン付与', amount: 200, occurredAt: DateTime(2026, 10, 1)),
+        PointEntry(
+            label: 'アンケート回答', amount: 50, occurredAt: DateTime(2026, 9, 22)),
+        PointEntry(
+            label: '景品交換', amount: -500, occurredAt: DateTime(2026, 9, 10)),
       ];
 }
-

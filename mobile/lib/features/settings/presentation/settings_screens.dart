@@ -38,12 +38,26 @@ class SessionsScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => const Center(child: Text('端末情報を取得できませんでした')),
         data: (items) => ListView(padding: const EdgeInsets.all(16), children: [
-          const Padding(padding: EdgeInsets.all(8), child: Text('心当たりのない端末はセッションを失効してください。')),
-          ...items.map((session) => Card(child: ListTile(
-                leading: Icon(session.isCurrent ? Icons.smartphone : Icons.tablet_android),
+          const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('心当たりのない端末はセッションを失効してください。')),
+          ...items.map((session) => Card(
+                  child: ListTile(
+                leading: Icon(session.isCurrent
+                    ? Icons.smartphone
+                    : Icons.tablet_android),
                 title: Text(session.deviceName),
-                subtitle: Text('${DateFormat('yyyy/M/d H:mm').format(session.lastActiveAt)} に利用${session.isCurrent ? ' ・ 現在の端末' : ''}'),
-                trailing: session.isCurrent ? null : TextButton(onPressed: () { ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('端末セッションを失効しました（デモ）'))); }, child: const Text('失効')),
+                subtitle: Text(
+                    '${DateFormat('yyyy/M/d H:mm').format(session.lastActiveAt)} に利用${session.isCurrent ? ' ・ 現在の端末' : ''}'),
+                trailing: session.isCurrent
+                    ? null
+                    : TextButton(
+                        onPressed: () {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                  content: Text('端末セッションを失効しました（デモ）')));
+                        },
+                        child: const Text('失効')),
               ))),
         ]),
       ),
@@ -57,13 +71,25 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('設定')),
         body: ListView(children: const [
-          ListTile(leading: Icon(Icons.description_outlined), title: Text('利用規約'), trailing: Icon(Icons.open_in_new)),
-          ListTile(leading: Icon(Icons.privacy_tip_outlined), title: Text('プライバシーポリシー'), trailing: Icon(Icons.open_in_new)),
-          ListTile(leading: Icon(Icons.shield_outlined), title: Text('コミュニティガイドライン'), trailing: Icon(Icons.open_in_new)),
+          ListTile(
+              leading: Icon(Icons.description_outlined),
+              title: Text('利用規約'),
+              trailing: Icon(Icons.open_in_new)),
+          ListTile(
+              leading: Icon(Icons.privacy_tip_outlined),
+              title: Text('プライバシーポリシー'),
+              trailing: Icon(Icons.open_in_new)),
+          ListTile(
+              leading: Icon(Icons.shield_outlined),
+              title: Text('コミュニティガイドライン'),
+              trailing: Icon(Icons.open_in_new)),
           Divider(),
           ListTile(title: Text('アプリバージョン'), trailing: Text('0.1.0')),
-          Padding(padding: EdgeInsets.all(20), child: Text('© 2026 ベジフル丹羽', textAlign: TextAlign.center, style: TextStyle(color: Colors.grey))),
+          Padding(
+              padding: EdgeInsets.all(20),
+              child: Text('© 2026 ベジフル丹羽',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.grey))),
         ]),
       );
 }
-

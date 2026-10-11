@@ -17,7 +17,10 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
   String _reason = '権利侵害の可能性';
   bool _sending = false;
   @override
-  void dispose() { _detail.dispose(); super.dispose(); }
+  void dispose() {
+    _detail.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -30,26 +33,40 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
             DropdownButtonFormField<String>(
               initialValue: _reason,
               decoration: const InputDecoration(labelText: '申告理由'),
-              items: const ['権利侵害の可能性', '不適切な内容', '誤解を招く情報', 'その他'].map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+              items: const ['権利侵害の可能性', '不適切な内容', '誤解を招く情報', 'その他']
+                  .map((value) =>
+                      DropdownMenuItem(value: value, child: Text(value)))
+                  .toList(),
               onChanged: (value) => setState(() => _reason = value!),
             ),
             const SizedBox(height: 16),
-            TextFormField(controller: _detail, maxLines: 6, maxLength: 1000, decoration: const InputDecoration(labelText: '詳しい内容', alignLabelWithHint: true), validator: (value) => (value?.trim().length ?? 0) < 10 ? '10文字以上で入力してください' : null),
+            TextFormField(
+                controller: _detail,
+                maxLines: 6,
+                maxLength: 1000,
+                decoration: const InputDecoration(
+                    labelText: '詳しい内容', alignLabelWithHint: true),
+                validator: (value) => (value?.trim().length ?? 0) < 10
+                    ? '10文字以上で入力してください'
+                    : null),
             const SizedBox(height: 20),
             ElevatedButton(
-              onPressed: _sending ? null : () async {
-                if (!_form.currentState!.validate()) return;
-                setState(() => _sending = true);
-                await ref.read(marketRepositoryProvider).report(widget.publicId, _reason, _detail.text.trim(), idempotencyKey: const Uuid().v4());
-                if (!mounted) return;
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('申告を受け付けました')));
-              },
+              onPressed: _sending
+                  ? null
+                  : () async {
+                      if (!_form.currentState!.validate()) return;
+                      setState(() => _sending = true);
+                      await ref.read(marketRepositoryProvider).report(
+                          widget.publicId, _reason, _detail.text.trim(),
+                          idempotencyKey: const Uuid().v4());
+                      if (!mounted) return;
+                      Navigator.pop(context);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('申告を受け付けました')));
+                    },
               child: Text(_sending ? '送信中…' : '内容を確認して送信'),
             ),
           ]),
         ),
       );
 }
-
-
