@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\AuditAction;
+use App\Enums\PurchaseSourceType;
 use App\Enums\PurchaseStatus;
 use App\Exceptions\PurchaseStateException;
 use App\Models\Purchase;
@@ -17,7 +18,7 @@ class PurchaseService
         return DB::transaction(function () use ($data, $user): Purchase {
             $purchase = Purchase::query()->create([
                 ...Arr::only($data, ['supplier_id', 'purchase_date', 'expected_date', 'remarks']),
-                'purchase_no' => $this->nextNumber(), 'status' => PurchaseStatus::Draft,
+                'purchase_no' => $this->nextNumber(), 'status' => PurchaseStatus::Draft, 'source_type' => PurchaseSourceType::FaxOrder,
                 'total_amount' => $this->total($data['items']), 'created_by' => $user->id,
             ]);
             $this->replaceItems($purchase, $data['items']);
@@ -119,6 +120,6 @@ class PurchaseService
 
     private function auditValues(Purchase $purchase): array
     {
-        return ['status' => $purchase->status?->value, 'supplier_id' => $purchase->supplier_id, 'purchase_date' => $purchase->purchase_date?->format('Y-m-d'), 'total_amount' => (string) $purchase->total_amount, 'items' => $purchase->items()->get(['ingredient_id', 'ordered_quantity', 'unit_price', 'amount'])->map(fn ($item) => $item->only(['ingredient_id', 'ordered_quantity', 'unit_price', 'amount']))->all()];
+        return ['status' => $purchase->status?->value, 'source_type' => $purchase->source_type?->value, 'supplier_id' => $purchase->supplier_id, 'purchase_date' => $purchase->purchase_date?->format('Y-m-d'), 'total_amount' => (string) $purchase->total_amount, 'items' => $purchase->items()->get(['ingredient_id', 'ordered_quantity', 'unit_price', 'amount'])->map(fn ($item) => $item->only(['ingredient_id', 'ordered_quantity', 'unit_price', 'amount']))->all()];
     }
 }

@@ -43,6 +43,11 @@ class Ingredient extends Model
         return $this->hasMany(PurchaseItem::class);
     }
 
+    public function supplierOrderSettings(): HasMany
+    {
+        return $this->hasMany(SupplierIngredientOrderSetting::class);
+    }
+
     protected function casts(): array
     {
         return [

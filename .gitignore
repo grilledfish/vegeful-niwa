@@ -5,6 +5,7 @@
 **/.env
 **/.env.*
 !**/.env.example
+!**/.env.testing
 
 # Dependencies / build
 **/node_modules/

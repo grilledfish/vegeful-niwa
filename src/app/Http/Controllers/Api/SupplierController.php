@@ -30,7 +30,7 @@ class SupplierController extends Controller
 
         return new SupplierResource(DB::transaction(function () use ($request): Supplier {
             $supplier = Supplier::query()->create($request->validated());
-            app(AuditLogService::class)->record(AuditAction::Create, 'SUPPLIER', $supplier->id, [], $supplier->only(['supplier_code', 'name', 'contact_name', 'telephone', 'email', 'active']));
+            app(AuditLogService::class)->record(AuditAction::Create, 'SUPPLIER', $supplier->id, [], $supplier->only(['supplier_code', 'name', 'contact_name', 'telephone', 'fax_number', 'email', 'active']));
 
             return $supplier;
         }));
@@ -47,7 +47,7 @@ class SupplierController extends Controller
     {
         Gate::authorize('update', $supplier);
         DB::transaction(function () use ($supplier, $request): void {
-            $before = $supplier->only(['supplier_code', 'name', 'contact_name', 'telephone', 'email', 'active']);
+            $before = $supplier->only(['supplier_code', 'name', 'contact_name', 'telephone', 'fax_number', 'email', 'active']);
             $supplier->update($request->validated());
             $after = $supplier->refresh()->only(array_keys($before));
             $action = array_key_exists('active', $request->validated()) && $before['active'] !== $after['active'] ? ($after['active'] ? AuditAction::Activate : AuditAction::Deactivate) : AuditAction::Update;

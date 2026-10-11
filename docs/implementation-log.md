@@ -350,3 +350,230 @@
 - `docs/ticket-026.md`へ、DRAFT / PRIVATE / LINK / PUBLIC / SUSPENDED / ARCHIVEDの状態遷移表、審査・通報・停止・再審査フロー、CUSTOMER / CREATOR capabilityと既存業務roleの境界、プロフィール最小項目、権利・画像・snapshot方針、後続Ticket境界、承認待ち一覧を追記した。
 - Ticket 025との整合を確認した。既存`recipe_acquisitions`はRecipe / RecipeVersion IDと日時を保持するが、作者名・タイトル・説明・画像snapshot、申請履歴、公開Policy、token公開は未実装であり、Ticket 027以降の差分として明示した。既存のポイント台帳、Reward、取得記録、Sale・原価・在庫・監査・冪等性の正本は変更しない。
 - 検証は既存コードを変更していないため、Ticket 025完了時点のPostgreSQL / SQLite全テスト、Pint、npm build、git diff --checkの結果を維持する。
+
+## 2026-09-13 — Ticket 027 指示書: レシピマーケット掲載・審査・公開Policy実装
+
+- `docs/ticket-027.md`を追加した。Ticket 026の決定に基づき、Listing / RecipeVersion所有者整合性、公開状態、申請・審査履歴、CUSTOMER / CREATOR capability、Policy / Gate、公開query、LINK token、AuditLog / Idempotency / transactionの実装範囲を定義した。
+- 既存`PUBLISHED` Listingの`PUBLIC`移行方針、不整合データの公開query除外、既存取得記録を変更しない境界を明記した。
+- Ticket 028（権利同意・通報・停止・異議申立て）、029（画像）、030（取得・注文・販売snapshot）との責務分担を明記した。今回は指示書作成のためアプリケーションコード・migration・既存APIは変更していない。
+- `docs/recipe-market-roadmap.md`がリポジトリに存在しないため、ADR-034へ欠落資料と確認方針を記録した。
+
+## 2026-09-13 — Ticket 027: レシピマーケット掲載・審査・公開Policy実装
+
+- Migration: `recipe_market_listings`へ公開状態拡張、旧`PUBLISHED`から`PUBLIC`への移行、legacy公開識別、LINK token hash、状態理由を追加し、`recipe_market_reviews`申請・審査履歴テーブルを追加した。既存取得記録は変更していない。
+- Backend: Listing / Recipe / RecipeVersion / owner整合性、状態遷移、申請、審査、公開・非公開、停止、アーカイブ、LINK token再発行を`RecipeMarketService`へ集約した。
+- Policy / API: `RecipeMarketListingPolicy`を追加し、公開query、CUSTOMER / CREATOR相当の本人操作、REVIEWER審査、OWNER / ADMIN運営操作を認可した。既存マーケットAPIに更新、申請、審査、公開状態変更、token閲覧・再発行を追加した。公開Resourceからtoken hash、個人情報、内部情報を除外した。
+- Audit / Idempotency: マーケット状態変更・申請・審査・token再発行へ既存AuditLog / Idempotency基盤を適用し、取得時の既存AuditLogも維持した。
+- Test: `Ticket027RecipeMarketPublicationTest`を追加し、申請・審査・公開、未承認公開拒否、自己審査拒否、所有整合性、ARCHIVED復活拒否、LINK token秘匿・停止を検証した。
+- 実行結果: PostgreSQL全266 tests / 1392 assertions、SQLite全266 tests / 1392 assertionsが成功。Pint 278 files、`npm run build`、`git diff --check`も成功した。
+- 未解決事項: 権利同意・通報・異議申立て（028）、画像処理（029）、取得・注文・販売snapshot（030）は未実装。`docs/recipe-market-roadmap.md`は引き続きリポジトリに存在しない。
+
+## 2026-09-14 — Ticket 028 指示書: 権利同意・通報・停止・異議申立て
+
+- `docs/ticket-028.md`を追加した。Ticket 027の公開状態・審査・Policyを前提に、権利同意、公開プロフィール、作者無効化、通報、停止、異議申立ての実装範囲を定義した。
+- 同意version、対象RecipeVersion、通報・停止・異議申立ての履歴、自己審査禁止、公開Resourceの個人情報境界、transaction / AuditLog / Idempotencyの受入条件を明記した。
+- 画像アップロード・検査・配信はTicket 029、取得・注文・販売snapshotはTicket 030、著作権移転・報酬・フォーク・公式商品化は別途承認後とした。今回はアプリケーションコード・migration・既存APIを変更していない。
+
+## 2026-09-14 — Ticket 029 指示書: レシピマーケット画像アップロード・検査・配信
+
+- docs/ticket-029.mdを追加した。Ticket 027・028の公開状態、同意、作者状態、停止、異議申立てを前提に、画像の非公開Storage保存、MIME・実体検査、EXIF除去、正規化、サムネイル、短期署名URL配信の責務を定義した。
+- 最大5枚、1ファイル10MB、長辺4096px、JPEG / PNG / WebPを初期条件として記載した。画像バイナリ、署名URL、Storage内部key、secret、個人情報はDB・AuditLog・通常ログへ保存しない境界を明記した。
+- 取得・注文・販売への画像snapshotはTicket 030、フォーク・報酬・売上分配・公式商品化は別承認Ticket、実装時の外部ウイルススキャナ・CDN・本番Storage契約は別途確認事項として引き継いだ。
+
+## 2026-09-14 — Ticket 029: レシピマーケット画像アップロード・検査・配信
+
+- Docker / Storage: PHPイメージへGD、JPEG、PNG、WebP対応を追加し、market-private非公開diskを設定した。公開rootへ画像を保存しない。
+- Schema / Model: recipe_market_imagesへListing / PROFILE画像、検査状態、正規化後MIME・サイズ・寸法・hash、表示画像・サムネイルStorage key、代表画像・並び順を保存するmigrationとModelを追加した。
+- Image service / API: 実体・MIME・サイズ・画素数・縦横比を検証し、GDで再エンコードしてメタデータを除去、表示画像とサムネイルを非公開Storageへ保存するServiceを追加した。Listing画像、プロフィール画像、一覧、更新、論理無効化、短期署名URL、署名済み画像配信APIを追加した。
+- Policy / privacy: READY画像かつPUBLIC / LINK、ACTIVE作者だけを配信対象とし、停止・アーカイブ・無効作者は404とした。Storage内部key、原ファイル名、EXIF、token、個人情報は公開Resource・ログへ返さない。
+- Test / quality: Ticket 029専用4 tests / 18 assertions、全回帰270 tests / 1410 assertions、Pint 289 files、migration、npm run build、git diff --checkが成功した。
+- 未決事項: 外部ウイルススキャナ、CDN、本番クラウドStorage、画像アクセス保存期間、Ticket 030の取引snapshotは後続へ引き継ぐ。
+
+## 2026-09-14 — Ticket 030 指示書: 取得・注文・販売へのマーケットsnapshot連携
+
+- docs/ticket-030.mdを追加した。Ticket 025〜029の取得、公開、同意、作者状態、画像配信を前提に、取得・注文・販売用途ごとの作者・レシピ・画像snapshot、現在状態の再確認、取消・冪等性・監査境界を定義した。
+- 既存のポイント台帳、決済、SaleItemCost、StockMovement、原価、粗利、Sale取消の正本を変更しないこと、取得はポイント購入ではないこと、token・署名URL・Storage内部key・連絡先をsnapshotへ保存しないことを明記した。
+- 既存注文モデルの有無を確認してから実装し、未存在の場合に新しい決済・注文状態を独断で導入しない方針とした。フォーク、報酬、売上分配、公式商品化は対象外として後続へ引き継いだ。
+
+## 2026-09-14 — Ticket 028: 権利同意・通報・停止・異議申立て
+
+- Migration / Model: 公開プロフィール、Listing・RecipeVersion単位の同意履歴、通報と対応履歴、異議申立てを追加した。既存の取得・販売・在庫・原価テーブルは変更していない。
+- Backend / API: 同意記録・確認、プロフィール更新・作者状態変更、通報受付・調査対応、Listing停止後の再審査準備、異議申立て・判断のAPIとServiceを追加した。未処理通報と未処理異議申立ての重複を拒否する。
+- Privacy / public query: 公開queryは無効作者、SUSPENDED / ARCHIVED Listingを除外し、公開プロフィールResourceは表示名・紹介文・アイコン識別子・公開Listing数だけを返す。token、login ID、連絡先、内部User ID、通報者情報は公開しない。
+- Transaction / Audit / Idempotency: 状態変更、同意、通報、異議申立ては行ロック・transaction・既存Idempotency基盤・AuditLogを利用する。作者無効化時は既存Listingを物理削除せずSUSPENDEDへ遷移する。
+- Test / quality: Ticket 027回帰4 tests / 21 assertions、全テスト266 tests / 1392 assertions、Pint 284 files、migration、npm build、git diff --checkを実行した。Ticket 028専用Feature Testは今後追加する。
+
+## 2026-09-14 — Ticket 030: 取得・販売へのマーケットsnapshot連携
+
+- Phase 02正式ロードマップとしてdocs/recipe-market-roadmap.mdを追加し、Ticket 025〜030の範囲、完了条件、対象外、承認待ち事項を明文化した。
+- Migration / Model: \`recipe_acquisitions\`へsnapshot version・JSON、\`sale_items\`へマーケットListing参照・販売snapshot JSONを追加した。既存の取得一意制約、SaleItemCost、StockMovement、原価・粗利の正本は変更していない。
+- Acquisition: 取得時にListing、RecipeVersion・材料、作者公開プロフィール、READY画像の表示snapshotを同一transactionで保存し、再取得時は既存記録とsnapshotを返す。取得時のポイント台帳は変更しない。
+- Sale: 取得済み顧客だけがマーケットListingをSaleItemへ指定でき、追加・更新・確定時に公開状態、作者状態、RecipeVersion整合性、取得資格を再確認する。確定transaction内で販売snapshotを固定し、取消後も元snapshotを保持する。
+- Privacy / boundary: 画像はpublic_identifier・variant等だけをsnapshotへ保存し、Storage内部key・署名URL・token・連絡先・決済情報・原価・在庫・ポイントを保存しない。注文モデルは既存実装に存在しないため、新しい注文・決済状態は導入していない。
+- Test: \`Ticket030MarketSnapshotTest\`を追加し、取得snapshotの不変性・再取得冪等性、未取得販売拒否、販売確定snapshot、Sale取消後のsnapshot保持を検証した。
+# Ticket 031 発注条件・ケース/個数単位（2026-10-03、完了）
+
+- `supplier_ingredient_order_settings` を追加し、仕入先×原材料ごとのCASE/EACH、ケース入数、最小発注量、発注刻み、標準1.5日を保持する。
+- PostgreSQL/SQLiteの両方にCHECKと仕入先×原材料のUNIQUEを定義した。
+- API、FormRequest、Resource、Policy、監査ログ、Feature Testを追加した。
+- CASEの`units_per_case` NULLをDB制約で明示的に拒否し、新規作成レスポンスにDB既定値`1.500`が反映されるよう再読込した。PATCHの部分更新と認可順序も修正した。
+
+# Ticket 032 夕方在庫・発注推奨・判断履歴（2026-10-03、完了）
+
+- 推奨ヘッダ・明細・生成Purchaseの関連テーブルとModelを追加した。
+- 夕方在庫、需要予測、安全在庫、未入荷、対象日数、発注単位snapshot、推奨/確定量、差異理由、曜日の根拠となる業務日、天気を保持する。
+- PROPOSED/APPROVED/REJECTEDと操作者/時刻を分離し、推奨値を確定値で上書きしない構造とした。
+- Service/API/Policy/Feature Testを追加した。1.5日分、安全在庫、夕方在庫、未入荷発注残をdecimal計算し、発注刻みとCASE/EACHへ切り上げる。
+- 推奨と異なる確定量は差異理由必須。承認時は仕入先別のPurchase下書きを同一transactionで作成し、Idempotency-Keyで再送を保護する。
+- 専用Feature Testと全回帰テストで推奨作成・修正・承認・冪等性を検証した。
+
+# Ticket 033 FAX発注書・送信状態（2026-10-03、完了）
+
+- suppliersへFAX番号を追加し、形式を検証して帳票snapshotで正規化値を固定する。
+- 発注確定後のPurchaseからのみ帳票を生成し、CASE/EACH、発注単位数、入数、在庫計上の基準数量を分離した。
+- 印刷可能なBlade帳票、出力回数、最終出力者/時刻、GENERATED/SENT、送信者/時刻/メモ、未送信一覧を追加した。FAX機への自動送信は対象外。
+- PurchaseごとのUNIQUEと行ロックで重複帳票を防ぎ、送信済み登録はIdempotency-Keyで保護した。専用Feature Testの複数Purchaseデータが一意な原材料コードを使うよう修正し、全ケースを検証した。
+
+# Ticket 034 当日朝の直接買付・アラート・分析（2026-10-03、完了）
+
+- Purchaseへ`FAX_ORDER` / `DIRECT_PURCHASE`、買付日時、直接買付理由を追加し、一覧の仕入経路フィルタとResourceを拡張した。
+- 直接買付はPurchase作成・発注確定・Receipt作成・入荷確定を単一transactionで実行し、既存のStockMovementと移動平均原価を正本として再利用する。
+- Idempotency-Keyで二重仕入・二重在庫計上を防止し、通常FAX発注/直接買付の件数、金額、比率を期間集計する。
+- 夕方在庫未入力、承認待ち、FAX未送信、入荷予定日超過、未計上直接買付のアラートと専用Feature Testを追加し、全ケースを検証した。
+- Vueに「買付・発注運用」画面を追加し、発注条件、夕方在庫/天気/需要入力、推奨承認、直接買付、仕入経路別KPI、アラート、FAX印刷/送信済みを集約した。Purchase画面に仕入経路検索とFAX帳票出力を追加した。
+- `npm run build`: 成功（Vite 8.2.2、28 modules transformed）。
+- Docker検証: PostgreSQL `migrate:fresh --seed --force`成功、全295 tests / 1534 assertions成功、Pint 328 files成功（10ファイルを整形）、`npm run build`成功、`git diff --check`成功。クリーンなテスト環境用に固定のテスト専用APP_KEYを追加した。
+
+# Ticket 035 スマホ注文仮登録・受取枠・注文snapshot（2026-10-03、完了）
+
+- `stores`、`pickup_slots`、`customer_orders`、`customer_order_items`を追加し、1店舗・店頭受取の注文仮登録基盤を実装した。仮注文は`PAYMENT_PENDING`、決済期限は15分後とする。
+- 受取枠の行lock、capacity検証、有効な店舗・商品・ACTIVE RecipeVersion・材料、ProductとRecipeの対応、`stock_movements` SUMの在庫を検証する。仮注文で在庫移動は作成しない。
+- 税込売価からBCMathで税抜小計と税額を算出し、商品、レシピ版、材料分量、移動平均原価、税率、売価、原価、粗利を注文明細にsnapshot保存する。アレルゲンは現行マスタがないため空配列とした。
+- 本人USERとADMIN / OWNERの参照境界、`Idempotency-Key`再送、AuditLog、トランザクションを実装した。決済、Sale確定、在庫払出、調理状態は後続Ticketとする。
+- Docker検証: PostgreSQL migration成功、専用3 tests / 28 assertions、全298 tests / 1562 assertions成功、Pint 341 files成功（3ファイルを整形）、`npm run build`成功、`git diff --check`成功。
+
+# Ticket 036 決済抽象化・Mock決済・Webhook（2026-10-03、完了）
+
+- `PaymentGateway` interfaceと`MockPaymentGateway`を追加し、アプリケーションが実事業者SDKへ直接依存しない境界を作った。カード番号等はAPI・DBとも受け取らない。
+- `payments`と`payment_webhook_events`を追加し、注文ごとの決済一意制約、provider event ID一意制約、payload hashを保持する。
+- 決済セッション作成、決済参照、Mock Webhook APIを追加した。`CAPTURED`と注文`PAID`はHMAC署名済みWebhookだけが同一transactionで確定する。
+- 無効署名、金額・通貨不一致、決済期限切れ、二重セッション、同一event再送と異なるpayloadの衝突を検証する。
+- Docker検証: PostgreSQL migration成功、専用2 tests / 14 assertions、全300 tests / 1576 assertions成功、Pint 349 files成功。
+
+# Ticket 037 注文の販売確定・店舗受付・調理状態（2026-10-03、完了）
+
+- PAID注文の店舗受付時に、既存Sale / SaleItemとSaleServiceの原価snapshot・StockMovement・ポイント連携を同一transactionで実行する。`customer_orders.sale_id`のUNIQUE制約と行lock、Idempotency-Keyで二重販売・二重在庫払出を防止した。
+- 店舗操作はADMIN / OWNERのみとし、`PAID → ACCEPTED → PREPARING → READY → COMPLETED`の順方向状態遷移を実装した。
+- 注文versionによる楽観lock、各状態時刻、AuditLogを追加し、状態飛ばしと古い画面からの更新を拒否する。
+- Docker検証: PostgreSQL migration成功、専用2 tests / 24 assertions、全302 tests / 1600 assertions成功、Pint 353 files成功（1ファイルを整形）、`npm run build`成功。
+
+# Ticket 038 注文取消・全額返金・決済照合（2026-10-03、完了）
+
+- PAYMENT_PENDING / PAID / ACCEPTEDのみ取消可能とし、調理開始後の自動取消を拒否する。取消理由、操作者、時刻を保持する。
+- 決済済みはMock全額返金履歴を作成し、受付済みは既存SaleServiceでSale・ポイント・在庫を逆仕訳し、受取枠を解放する。すべてを同一transactionとIdempotency-Keyで保護する。
+- ADMIN / OWNER向けに期限切れ、注文・決済状態不一致、返金不一致、Sale欠落を照会するAPIを追加した。部分返金と返金取消は対象外。
+
+# Ticket 039 モバイル運用コンソール（2026-10-03、完了）
+
+- S30向けに対応中スマホ注文、決済異常、負在庫、安全在庫以下のKPIと、買付・入荷・販売・棚卸・廃棄の未確定キューを返すAPIを追加した。
+- Vueにレスポンシブなモバイル運用画面を追加し、既存の日次運用、在庫警告、レシピ、監査ログ、各業務画面へ導線を提供する。コンソール専用の更新APIは作成していない。
+- 参照はADMIN / OWNER / REVIEWERに限定し、既存テーブルと在庫集計Serviceを正本として再利用した。
+- Docker検証: 専用1 test / 6 assertions、全304 tests / 1617 assertions成功、Pint 358 files成功、`npm run build`成功、`git diff --check`成功。
+
+# Ticket 040 Phase 03基盤調査・仕様固定（2026-10-04、完了）
+
+- 既存のListing、審査、通報、Profile、画像、取得/販売snapshot、Sale、OrderRecommendationのmigration、Model、Service、Policy、API、Feature Testを横断調査した。
+- `docs/phase03-roadmap.md`を追加し、Phase 02/03境界、データ正本、公開可否、個人情報境界、状態・権限、Ticket 041〜048のmigration依存順とテスト方針を固定した。
+- ADR-038へ評価1〜5、1人1評価、自作評価禁止、コメント24時間編集、店舗×商品×JST業務日の予測単位、同曜日中央値の初期案、snapshot/Fallback方針を記録した。
+- 業務日切替、営業/休業日、最低データ日数、異常値、補正係数、新商品Fallback、許容誤差は承認待ちとし、ルール版で変更可能な境界にした。
+- 本Ticketで業務テーブルとアプリケーションコードは変更していない。高度AI、自動発注、マーケット決済、売上分配は対象外のままとした。
+
+# Ticket 041 公開レシピ検索・詳細（2026-10-04、完了）
+
+- ListingのUUID公開識別子と正規化タグをforward migrationで追加し、既存Listingにも公開識別子を付与した。
+- 未認証で利用できる公開一覧・詳細APIを追加し、キーワード、タグ、材料、作者、新着/評価ソート、安定ページネーションに対応した。評価ソートはTicket 042の集計導入まで新着順を安定Fallbackとする。
+- PUBLIC、ACTIVE作者/Profile、対象版APPROVED審査を公開条件とし、LINK/PRIVATE/SUSPENDED/ARCHIVED、無効作者、未審査版を検索結果から除外した。
+- 公開Resourceはレシピ材料・分量、説明、READY画像、作者公開Profile、評価集計枠、公開日を返し、login ID、email、storage key、原価・粗利・仕入単価を返さない。
+- VueへPC/スマートフォン対応のS22検索・一覧・詳細画面を追加した。
+- GitHub Actions run `37182125893`で全306 tests / 1629 assertions、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
+
+# Ticket 042 お気に入り・評価（2026-10-04、完了）
+
+- `recipe_market_reactions`を追加し、Listing×User UNIQUE、評価1〜5 CHECK、お気に入り、評価状態、取消日時、運営非表示理由・操作者・日時を実装した。
+- お気に入りと評価を独立した冪等APIとし、本人一覧、評価変更・論理取消、ADMIN/OWNERの理由必須非表示を追加した。
+- 非公開Listing、停止作者、自作Listing、無効Userの操作を拒否し、操作をAuditLogとIdempotency-Keyで保護した。
+- 公開Resourceにdecimal平均、件数、1〜5の分布を追加し、有効評価による安定評価順ソートを実装した。取得済みsnapshotは評価変更後も不変である。
+- Vue公開詳細にお気に入りと1〜5評価操作、平均・件数表示を追加した。
+- GitHub Actions run `37182541897`で全PHPUnit、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
+
+# Ticket 043 コメント・編集・非表示・通報（2026-10-04、完了）
+
+- 公開Listingのコメント、24時間以内の本人編集、本人非表示、ADMIN/OWNERの理由必須非表示を実装した。編集前本文は履歴として保持する。
+- 通報と対応履歴を追加し、同一ユーザーの未処理重複通報を拒否した。コメント、通報、運営処理はAuditLogに記録する。
+- 公開APIはVISIBLEコメントだけを返し、非表示本文、通報者、内部ユーザー情報を公開しない。非公開Listing、無効ユーザーの投稿も拒否する。
+- Vue公開詳細にコメント投稿・一覧を追加した。
+- GitHub Actions run `37183461417`で全PHPUnit、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
+
+# Ticket 044 需要要因カレンダー（2026-10-04、完了）
+
+- 店舗×JST業務日×FORECAST/ACTUALを一意に保持し、曜日、天候、最低/最高気温、季節、イベント、販促、出所を記録するテーブルとAPIを追加した。
+- 予報と実績は上書きせず別レコードで保持する。UNIQUE、種別、曜日、気温順序をDB制約で保護した。
+- ADMIN/OWNER/BUYER向けの手入力・更新・一覧とCSV取込を実装し、CSVは行ごとにCREATED/UPDATED/FAILEDとエラーを返す。変更前後はAuditLogに記録する。
+- 外部天気は`WeatherProvider` interfaceとFake実装に分離し、本番接続は後続Ticketの境界とした。
+- GitHub Actions run `37183940567`で全315 tests、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
+
+# Ticket 045 販売実績・曜日別需要集計（2026-10-04、完了）
+
+- 確定かつ未取消のSaleItemだけを正本とし、商品×店舗×JST業務日の数量を再構築可能なupsert集計にした。下書き、取消、注文数は需要実績に含めない。
+- ACTUAL需要要因がある日の販売0件をZERO、営業/休業を判定できない日を数量NULLのMISSINGとし、0需要と欠損を分離した。
+- 曜日、月、季節、天候、気温帯、イベント、特売で比較できるAPIとCSVを追加し、母数、欠損数、合計、平均を返す。
+- 集計時刻と対象期間を保持し、同一期間の再実行で二重計上しないことを検証した。
+- GitHub Actions run `37184287578`でPHPUnit、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
+
+# Ticket 046 基礎需要予測・バージョン（2026-10-04、完了）
+
+- 承認済み予測ルール版、実行ヘッダ、商品別明細を追加し、店舗×対象日×ルール版の重複実行を一意制約と店舗行lockで防止した。
+- 初期方式は対象曜日の直近非欠損実績の中央値×承認済み天候/販促補正係数とし、BCMathでdecimal計算した。
+- 参照期間、凍結時刻、需要要因、履歴母数、基礎値、補正係数、最終値、根拠、ルール内容をsnapshot保存し、後日の要因修正で既存結果が変わらないようにした。
+- 最低母数未満はUNAVAILABLEとし、理由付きの明示的手入力だけをFALLBACKとして保存する。0実績は欠損と分離して中央値に含める。
+- GitHub Actions run `37184675212`でPHPUnit、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
+
+# Ticket 047 予測精度・判断差異分析（2026-10-04、完了）
+
+- システム予測値を上書きせず、担当者の採用/修正値、理由、操作者、改訂番号を別履歴として保持する。予測と異なる値は理由必須とした。
+- 対象日終了後に予測、人の採用値、販売実績の3値から符号付き誤差、絶対誤差、誤差率をBCMathで評価する。実績0の誤差率はNULLとした。
+- 評価入力hashで同一再集計を再利用し、取消・訂正後は新しい評価版を作成して過去版を保持する。
+- 商品、曜日、天候、気温帯、イベント、特売、ルール版ごとの母数付きMAE、少数母数警告、CSVを追加した。担当者の自動評価や自動発注には使用しない。
+- GitHub Actions run `37184967341`でPHPUnit、Pint、Frontend production buildが成功した。`git diff --check`も成功した。
+
+# Ticket 048 発注推奨連携・Phase 03統合UI（2026-10-04、完了）
+
+- 商品予測または担当者の採用値を有効レシピ版の原材料分量でdecimal変換し、既存OrderRecommendationServiceの日需要候補へ接続した。
+- 予測参照ID、ルール版、商品→レシピ版→原材料の変換根拠、対象日数、予測/Fallback出所を発注推奨snapshotに保存する。
+- 予測不可、有効レシピ不在、または機能無効時は理由付き手入力需要へFallbackする。CASE/EACH丸め、1.5日分、安全在庫、現在庫、未入荷残、担当者修正、承認、FAX、直接買付の既存ルールは変更していない。
+- 日次ジョブは店舗×対象日の一意制約と行lockで同時実行を防止し、開始/終了、処理件数、成功/失敗件数、結果、エラー概要を保持する。
+- Vueに需要予測・精度・発注根拠・日次ジョブのレスポンシブ画面を追加し、公開レシピ画面と同一ナビゲーションで提供した。自動発注は行わない。
+- GitHub Actions run `37186409116`で全324 tests、Pint 407 files、Frontend production buildが成功した。`git diff --check`も成功した。
+
+# Phase 03 完了確認（2026-10-04）
+
+- Ticket 040〜048の実装、専用Feature Test、ADR/ロードマップ、実装ログを確認した。
+- 承認待ちの外部天気接続、業務日切替時刻、営業/休業日マスタ、係数改定はルール版とProvider境界に留め、独断で本番接続・0需要化していない。
+- 高度AI、自動発注、マーケット決済、売上分配は対象外のままとした。
+
+# RM-FL-004 Flutter基盤（2026-10-04、完了）
+
+- `mobile/`にFlutterプロジェクト基盤を追加し、Riverpod、go_router、Dio、secure storageを採用した。
+- 環境別API URL、release時HTTPS検証、Bearer token・日本語・アプリ版・端末種別・request_id・Idempotency-Keyの共通処理を追加した。
+- 認証状態、ログイン画面、4領域の下部ナビゲーション、共通エラー分類とrequest_id表示を実装した。
+- GitHub ActionsへFlutter 3.35.4のformat、analyze、test品質ゲートを追加した。
+- GitHub Actions run `37191262999`でFlutter format、analyze、全test、PHPUnit 324 tests、Pint、Frontend production buildが成功した。
+
+# RM-FL-005〜011 FlutterデモMVP（2026-10-11、完了）
+
+- モバイルAPI完成前でも受入フローを確認できるデモRepositoryを追加し、実API接続は `USE_DEMO=false` で既存のDio・secure storage基盤へ切り替え可能にした。
+- 公開レシピ一覧・詳細、無料取得、取得履歴、申告、出品一覧・編集・同意・提出、プロフィール、ポイント、端末管理、設定の画面を4領域のナビゲーションへ統合した。
+- 取得操作は重複しないデモ実装とし、ポイントを消費しない表示、出品状態の日本語表示、空状態・通信エラー・再読込、主要なアクセシビリティ表示を追加した。
+- LaravelモバイルAPI、画像アップロード、共有リンク、実端末失効はバックエンド契約確定後にデモRepositoryから差し替える。
+- DemoMarketRepositoryの取得冪等性と公開レシピ材料データのUnit testを追加した。
+- GitHub Actions run `38139361222`でFlutter format、analyze、全test、PHPUnit、Pint、Frontend production buildが成功した。

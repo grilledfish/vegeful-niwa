@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['sale_id', 'product_id', 'recipe_version_id', 'quantity', 'unit_price', 'amount', 'sort_order'])]
+#[Fillable(['sale_id', 'product_id', 'recipe_version_id', 'recipe_market_listing_id', 'quantity', 'unit_price', 'amount', 'market_snapshot', 'sort_order'])]
 class SaleItem extends Model
 {
     /** @use HasFactory<SaleItemFactory> */
@@ -30,6 +30,11 @@ class SaleItem extends Model
         return $this->belongsTo(RecipeVersion::class);
     }
 
+    public function marketListing(): BelongsTo
+    {
+        return $this->belongsTo(RecipeMarketListing::class, 'recipe_market_listing_id');
+    }
+
     public function costs(): HasMany
     {
         return $this->hasMany(SaleItemCost::class)->orderBy('ingredient_id');
@@ -37,6 +42,6 @@ class SaleItem extends Model
 
     protected function casts(): array
     {
-        return ['quantity' => 'decimal:3', 'unit_price' => 'decimal:2', 'amount' => 'decimal:2', 'sort_order' => 'integer'];
+        return ['quantity' => 'decimal:3', 'unit_price' => 'decimal:2', 'amount' => 'decimal:2', 'market_snapshot' => 'array', 'sort_order' => 'integer'];
     }
 }

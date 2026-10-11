@@ -13,6 +13,6 @@ class StoreSaleItemRequest extends FormRequest
 
     public function rules(): array
     {
-        return ['product_id' => ['required', 'integer', 'exists:products,id'], 'quantity' => ['required', 'decimal:0,3', 'gt:0'], 'sort_order' => ['nullable', 'integer', 'min:0'], 'unit_price' => ['prohibited'], 'amount' => ['prohibited'], 'recipe_version_id' => ['prohibited']];
+        return ['product_id' => ['required', 'integer', 'exists:products,id'], 'quantity' => ['required', 'decimal:0,3', 'gt:0'], 'sort_order' => ['nullable', 'integer', 'min:0'], 'recipe_market_listing_id' => ['nullable', 'integer', 'exists:recipe_market_listings,id'], 'unit_price' => ['prohibited'], 'amount' => ['prohibited'], 'recipe_version_id' => ['prohibited'], 'market_snapshot' => ['prohibited']];
     }
 }

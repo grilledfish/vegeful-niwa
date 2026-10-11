@@ -1,5 +1,26 @@
 # 設計判断記録
 
+## ADR-040: FlutterデモMVPのRepository切替
+
+- 状態: 暫定採用
+- 決定日: 2026-10-11
+- 論点: モバイル認証・マーケットAPIの正式契約が未完成だが、指示書の画面遷移と受入フローを端末で確認できる必要がある。
+- 仮決定: `USE_DEMO` dart-defineを設け、未指定時はメモリ上のデモRepositoryを使用する。実API検証・本番ビルドでは `USE_DEMO=false` とHTTPSの `API_BASE_URL` を必須指定する。
+- 判断理由: 未確定のAPI応答を実装済み契約として固定せず、Flutter UIと既存のDio・secure storage基盤を並行して検証するため。
+- 影響範囲: 認証、マーケット、取得、出品、申告、プロフィール、ポイント、端末管理。
+- 今後の確認: OpenAPI承認後に各デモRepositoryをAPI Adapterへ置換し、本番ビルドでデモモードを禁止する。
+
+## ADR-039: Flutterレシピマーケット初期構成
+
+- 状態: 暫定採用
+- 決定日: 2026-10-04
+- 論点: Flutter実装資料の未決事項が承認前であり、アプリ名、最低OS、API URL、ゲスト閲覧、ポイント景品交換の採否が確定していない。
+- 仮決定: アプリはリポジトリ直下の`mobile/`へ配置し、初期版はログイン必須、日本語、ライトモード、景品交換なしとする。API URLは`API_BASE_URL`のdart-defineで環境別に注入し、release buildではHTTPSを必須とする。Bundle ID、最低OS、公開ドメインはプラットフォーム生成時に正式値を設定する。
+- 判断理由: 個人情報や外部連携条件を独断で確定せず、API契約と画面実装を先行できる境界を作るため。
+- 代替案: ゲスト閲覧を先行する、景品交換を含める、Flutterを別リポジトリに分離する。
+- 影響範囲: Flutter Router、認証導線、ビルド設定、CI、ストア公開設定。
+- 今後の確認: `Flutter_レシピマーケットアプリ/08_未決事項・承認チェックリスト.md`の承認後に暫定値を更新する。
+
 上位設計を補完する承認済みの設計判断を記録する。未決事項は各項目の「今後の確認」に記載する。
 
 ## ADR-026: mainブランチの保護と必須CI
@@ -438,3 +459,53 @@
 - 画像はStorage abstractionを通した非公開領域へ保存し、JPEG / PNG / WebP、10MB、5枚、長辺4096pxを初期案とする。EXIF除去、実体検査、署名付き配信、secret・個人情報を含まないURLを後続実装の必須条件とする。
 - 公開・取得・注文・販売では、Recipe、RecipeVersion、作者名、タイトル、説明、画像識別子等の表示snapshotを保持する。Ticket 025の取得記録には現時点でsnapshot列がないため、既存コードを変更せずTicket 027以降のmigration対象として明示する。
 - 健康・医療効果、食品表示、景品表示、著作権・商標・肖像、退会後の権利処理は法務・食品表示・会計確認待ちであり、Ticket 026では法的適法性を確定しない。
+
+## ADR-034: Ticket 027 レシピマーケット掲載・審査・公開Policyの実装境界
+
+- 状態はTicket 026で採用したDRAFT、PRIVATE、LINK、PUBLIC、SUSPENDED、ARCHIVEDを実装し、申請中はListing statusへ追加せず申請履歴で表現する。
+- 既存Ticket 025のPUBLISHED Listingは、公開状態を失わせないため原則PUBLICへforward migrationする。ただし審査履歴がない既存Listingを審査承認済みとは扱わず、所有者・RecipeVersion整合性に問題があるものは公開queryから除外して運営確認対象とする。
+- Listing、Recipe、RecipeVersion、owner_user_idの整合性は、サーバー側のService / Policyを正本とし、可能な範囲でDB制約・一意制約でも補強する。公開済みRecipeVersionの直接編集・差替えは許可しない。
+- 申請・審査履歴には申請対象RecipeVersion、申請者、審査者、結果、理由、日時を保存する。申請者本人による自分の投稿の単独承認は禁止する。承認は自動公開を意味しない。
+- CUSTOMER / CREATORは既存業務roleへ直ちに追加せず、既存USERを基底とするcapability / profileで扱い、API Policy / Gateを認可の正本とする。
+- LINK tokenは暗号学的乱数から生成し、DBにはhashのみ保存する。再発行時は旧tokenを無効化し、token平文をログ・AuditLog・エラー応答へ出力しない。
+- 申請、審査、公開、停止、再公開等は行ロック、状態再確認、Idempotency-Key、AuditLogを組み合わせ、業務更新と監査記録を同一transactionへ含める。
+- `docs/recipe-market-roadmap.md`をPhase 02の正式ロードマップとして追加した。以後は本書、各Ticket指示書、ADRを入力資料とし、矛盾が判明した場合は重要事項を独断で確定せず差分を再確認する。
+- 法務・食品表示・画像・退会後の権利処理、フォーク、報酬・売上分配は本Ticketで確定せず、Ticket 028以降または別Ticketへ引き継ぐ。
+
+## ADR-035: Ticket 028 権利同意・通報・停止・異議申立ての実装境界
+
+- Ticket 028はTicket 027のListing状態・審査・Policyを前提に、権利同意、公開プロフィール、作者無効化、通報、停止、異議申立ての履歴と運用APIを実装対象とする。画像処理は029、取得・注文・販売snapshotは030へ委譲する。
+- 権利同意は対象Listing、RecipeVersion、同意version、同意者、日時を記録する。著作権移転、利用許諾の法的最終文言、報酬・売上分配、フォーク・公式商品化は承認まで確定しない。
+- 通報受付だけで自動停止せず、権利侵害、食品安全、明確な規約違反等の根拠と許可された運用者の判断を必要とする。停止・異議申立て・再公開は履歴、AuditLog、Idempotency、transactionで追跡する。
+- 公開プロフィールは表示名、紹介文、アイコン識別子、公開レシピ数を最小項目とし、login ID、連絡先、内部User ID、token、監査内部情報を公開しない。
+- 作者無効化後は新規公開・取得を停止するが、既存の取得・確定取引・監査を物理削除しない。過去の表示snapshot追加はTicket 030の責務とする。
+- `docs/recipe-market-roadmap.md`をPhase 02の正式ロードマップとして参照する。ロードマップとTicket 028の未決事項に矛盾がある場合は、承認記録を更新してから実装する。
+# ADR-031: 仕入先×原材料で発注条件を管理する
+
+- 論点: CASE/EACH、ケース入数、最小発注数、発注刻み、1.5日設定をどのマスタに保持するか。
+- 決定: `supplier_ingredient_order_settings` で仕入先×原材料ごとに管理し、同一組合せをUNIQUEとする。
+- 理由: 同じ原材料でも仕入先ごとに荷姿、入数、最小ロットが異なるため、Ingredientへ直接保持すると表現できない。
+- 制約: CASEは正の`units_per_case`を必須とし、EACHはNULLとする。数量と対象日数は正数、数値計算はdecimal文字列とする。
+- 影響: Ticket 032の推奨量丸め、Ticket 033のFAX帳票表示、Ticket 034の直接買付単位が本設定を参照する。
+- 代替案: ingredientsへ発注条件を直接追加する案は、複数仕入先に対応できないため採用しない。
+
+## ADR-037: Ticket 035〜039 スマホ注文・決済・店舗運用の実装順
+
+- 状態: 暂定採用
+- 決定日: 2026-10-03
+- 上位設計 Ver.1.2第13章のF20〜F23を、035 仮注文・snapshot、036 決済抽象化・Mock Webhook、037 Sale確定・調理、038 取消・全額返金・照合、039 運用コンソールの順で実装する。
+- 商品の`selling_price`は税込売価の正本とし、注文時のProductとRecipeVersionの組合せをsnapshot保存する。計算はBCMathのみを使う。
+- 実決済事業者、部分返金、外部通知、アレルゲンマスタ、個人情報の新規収集は承認待ちとし、独断で実装しない。
+- 注文は決済前にStockMovementを作成せず、決済後のSale変換は既存販売確定のtransaction・原価snapshot・逆仕訳を再利用する。
+
+## ADR-038: Ticket 040 Phase 03の公開コミュニティと需要予測の境界
+
+- 状態: 暂定採用
+- 決定日: 2026-10-04
+- 公開検索は`recipe_market_listings`のPUBLIC、ACTIVE作者/Profile、対象RecipeVersionのAPPROVED審査を必須とする。LINKは検索対象外。公開画像はREADYのみとし、READY画像のないListingは詳細の画像配列を空で返すが、検索結果自体は非表示にしない。公開読取は未認証にも許可する。
+- 評価は1〜5の整数、Listing×Userで1件、自作評価禁止、論理取消とする。お気に入りは評価と独立した冪等操作とする。平均値はDB numeric / BCMathを使い、binary floatを正本にしない。
+- コメントは単階層、表示/本人非表示/運営非表示を状態で保持し、更新前本文を履歴へ保存する。本人編集期間は24時間を初期値とし、運営非表示は理由とAuditLogを必須とする。
+- 予測単位は店舗×商品×JST業務日。販売実績はCONFIRMEDかつ非CANCELLEDの`sales` / `sale_items`、在庫は`stock_movements`をそれぞれ正本とし、0需要と欠損は区別する。
+- 初期予測ルールは同曜日の直近8有効日の中央値、最低4日、係数未登録=1.0000とし、ルール版、参照期間、入力、係数、丸め前後をsnapshotする。係数値、異常値、業務日切替、許容誤差は承認待ちで、変更は新ルール版で行う。
+- 発注推奨は既存の推奨→担当者修正→承認→Purchase/FAXを維持する。商品予測→材料需要の変換は実行時の有効RecipeVersionと材料量をsnapshotし、予測不可時は理由付きで旧方式/手入力へFallbackする。自動発注は行わない。
+- 詳細な正本、個人情報境界、migration順序、テスト方針、承認待ちは`docs/phase03-roadmap.md`を正本とする。

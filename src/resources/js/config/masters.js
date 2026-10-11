@@ -21,9 +21,9 @@ export const masterDefinitions = {
         title: '仕入先', endpoint: '/api/suppliers', code: 'supplier_code', roles: ['ADMIN', 'OWNER', 'BUYER', 'INPUT', 'REVIEWER'], createRoles: ['ADMIN', 'OWNER', 'BUYER'], updateRoles: ['ADMIN', 'OWNER', 'BUYER'],
         fields: [
             ['supplier_code', '仕入先コード', 'text', true], ['name', '仕入先名', 'text', true], ['contact_name', '担当', 'text', false],
-            ['telephone', '電話', 'text', false], ['email', 'メール', 'email', false], ['active', '状態', 'boolean', true],
+            ['telephone', '電話', 'text', false], ['fax_number', 'FAX', 'text', false], ['email', 'メール', 'email', false], ['active', '状態', 'boolean', true],
         ],
-        defaults: { supplier_code: '', name: '', contact_name: '', telephone: '', email: '', active: true },
+        defaults: { supplier_code: '', name: '', contact_name: '', telephone: '', fax_number: '', email: '', active: true },
     },
 };
 
