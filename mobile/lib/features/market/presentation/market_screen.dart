@@ -137,11 +137,13 @@ class RecipeCard extends StatelessWidget {
 class _EmptyMarket extends StatelessWidget {
   const _EmptyMarket();
   @override
-  Widget build(BuildContext context) => ListView(children: const [
-        SizedBox(height: 150),
-        Icon(Icons.eco_outlined, size: 56),
-        SizedBox(height: 16),
-        Center(child: Text('公開中のレシピはありません'))
-      ]);
+  Widget build(BuildContext context) => ListView(
+        children: const [
+          SizedBox(height: 150),
+          Icon(Icons.eco_outlined, size: 56),
+          SizedBox(height: 16),
+          Center(child: Text('公開中のレシピはありません'))
+        ],
+      );
 }
 
