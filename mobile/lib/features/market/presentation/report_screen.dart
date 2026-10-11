@@ -55,13 +55,14 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                   ? null
                   : () async {
                       if (!_form.currentState!.validate()) return;
+                      final messenger = ScaffoldMessenger.of(context);
                       setState(() => _sending = true);
                       await ref.read(marketRepositoryProvider).report(
                           widget.publicId, _reason, _detail.text.trim(),
                           idempotencyKey: const Uuid().v4());
-                      if (!mounted) return;
+                      if (!context.mounted) return;
                       Navigator.pop(context);
-                      ScaffoldMessenger.of(context).showSnackBar(
+                      messenger.showSnackBar(
                           const SnackBar(content: Text('申告を受け付けました')));
                     },
               child: Text(_sending ? '送信中…' : '内容を確認して送信'),
@@ -70,3 +71,4 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
         ),
       );
 }
+
