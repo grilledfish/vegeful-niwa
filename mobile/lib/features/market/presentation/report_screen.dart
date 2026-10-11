@@ -58,12 +58,16 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                       final messenger = ScaffoldMessenger.of(context);
                       setState(() => _sending = true);
                       await ref.read(marketRepositoryProvider).report(
-                          widget.publicId, _reason, _detail.text.trim(),
-                          idempotencyKey: const Uuid().v4());
+                            widget.publicId,
+                            _reason,
+                            _detail.text.trim(),
+                            idempotencyKey: const Uuid().v4(),
+                          );
                       if (!context.mounted) return;
                       Navigator.pop(context);
                       messenger.showSnackBar(
-                          const SnackBar(content: Text('申告を受け付けました')));
+                        const SnackBar(content: Text('申告を受け付けました')),
+                      );
                     },
               child: Text(_sending ? '送信中…' : '内容を確認して送信'),
             ),
