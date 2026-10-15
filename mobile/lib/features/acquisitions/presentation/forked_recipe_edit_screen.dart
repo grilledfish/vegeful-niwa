@@ -91,6 +91,7 @@ class _ForkedRecipeEditScreenState
   Widget build(BuildContext context) {
     final recipe = ref.watch(forkedRecipeProvider(widget.publicId));
     return Scaffold(
+      resizeToAvoidBottomInset: true,
       appBar: AppBar(title: const Text('forkレシピを編集')),
       body: AsyncValueView(
         value: recipe,
@@ -100,21 +101,26 @@ class _ForkedRecipeEditScreenState
           return Form(
             key: _formKey,
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
               children: [
                 const Text(
                   '元の公開レシピは変更されません。編集内容は自分のforkレシピだけに保存されます。',
                 ),
                 const SizedBox(height: 20),
                 TextFormField(
+                  key: const ValueKey('fork-title-field'),
                   controller: _title,
                   decoration: const InputDecoration(labelText: 'レシピ名'),
                   maxLength: 120,
+                  scrollPadding: const EdgeInsets.only(bottom: 180),
+                  textInputAction: TextInputAction.next,
                   validator: (value) => value == null || value.trim().isEmpty
                       ? 'レシピ名を入力してください'
                       : null,
                 ),
                 TextFormField(
+                  key: const ValueKey('fork-description-field'),
                   controller: _description,
                   decoration: const InputDecoration(
                     labelText: '説明',
@@ -122,6 +128,8 @@ class _ForkedRecipeEditScreenState
                   ),
                   maxLines: 4,
                   maxLength: 2000,
+                  scrollPadding: const EdgeInsets.only(bottom: 180),
+                  textInputAction: TextInputAction.newline,
                 ),
                 const SizedBox(height: 12),
                 Row(
@@ -140,22 +148,23 @@ class _ForkedRecipeEditScreenState
                   _ingredients.length,
                   (index) => _IngredientEditor(
                     key: ValueKey(_ingredients[index]),
+                    index: index,
                     draft: _ingredients[index],
                     onRemove: () => _removeIngredient(index),
                   ),
                 ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  key: const ValueKey('fork-save-button'),
+                  onPressed: _saving ? null : _save,
+                  icon: const Icon(Icons.save_outlined),
+                  label: Text(_saving ? '保存しています…' : '変更を保存'),
+                ),
+                const SizedBox(height: 16),
               ],
             ),
           );
         },
-      ),
-      bottomNavigationBar: SafeArea(
-        minimum: const EdgeInsets.all(16),
-        child: FilledButton.icon(
-          onPressed: _saving ? null : _save,
-          icon: const Icon(Icons.save_outlined),
-          label: Text(_saving ? '保存しています…' : '変更を保存'),
-        ),
       ),
     );
   }
@@ -163,11 +172,13 @@ class _ForkedRecipeEditScreenState
 
 class _IngredientEditor extends StatelessWidget {
   const _IngredientEditor({
+    required this.index,
     required this.draft,
     required this.onRemove,
     super.key,
   });
 
+  final int index;
   final _IngredientDraft draft;
   final VoidCallback onRemove;
 
@@ -182,8 +193,11 @@ class _IngredientEditor extends StatelessWidget {
                 children: [
                   Expanded(
                     child: TextFormField(
+                      key: ValueKey('ingredient-name-$index'),
                       controller: draft.name,
                       decoration: const InputDecoration(labelText: '材料名'),
+                      scrollPadding: const EdgeInsets.only(bottom: 180),
+                      textInputAction: TextInputAction.next,
                       validator: (value) =>
                           value == null || value.trim().isEmpty
                               ? '材料名を入力してください'
@@ -203,8 +217,11 @@ class _IngredientEditor extends StatelessWidget {
                   Expanded(
                     flex: 2,
                     child: TextFormField(
+                      key: ValueKey('ingredient-quantity-$index'),
                       controller: draft.quantity,
                       decoration: const InputDecoration(labelText: '分量'),
+                      scrollPadding: const EdgeInsets.only(bottom: 180),
+                      textInputAction: TextInputAction.next,
                       validator: (value) =>
                           value == null || value.trim().isEmpty
                               ? '分量を入力してください'
@@ -214,8 +231,11 @@ class _IngredientEditor extends StatelessWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: TextFormField(
+                      key: ValueKey('ingredient-unit-$index'),
                       controller: draft.unit,
                       decoration: const InputDecoration(labelText: '単位'),
+                      scrollPadding: const EdgeInsets.only(bottom: 180),
+                      textInputAction: TextInputAction.done,
                     ),
                   ),
                 ],

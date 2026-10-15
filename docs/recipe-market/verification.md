@@ -12,7 +12,8 @@
 | 全PHP回帰 | `docker compose exec app php artisan test --compact` | 328 tests / 1820 assertions 成功 |
 | Pint | 変更PHPファイルを`./vendor/bin/pint --format agent` | 成功、migration 1ファイルを整形 |
 | Vue build | `docker compose exec node npm run build` | 成功、33 modules transformed |
-| Flutter format/analyze/test | Flutter 3.35.4コンテナで`dart format lib test && flutter analyze && flutter test` | format成功、analyze 0 issues、全11 tests成功（fork先編集・公開元不変を含む） |
+| Flutter format/analyze/test | Flutter 3.35.4コンテナで`dart format lib test && flutter analyze && flutter test` | format成功、analyze 0 issues、全14 tests成功（fork先編集・公開元不変を含む） |
+| fork編集Widget回帰 | 全3サンプルでレシピ名と最下部材料名を編集して保存 | 3 tests成功。保存ボタンをスクロール領域へ移し、iOSキーボード表示時も下部入力欄へ到達可能 |
 | iPhone Simulator | iPhone 18 Pro / iOS 27.0でforkから「取得済み」→「レシピを編集」を操作 | fork済みカード、編集導線、名称・説明・4材料、追加・削除・保存操作を表示できることを確認 |
 
 ## 受入対応
