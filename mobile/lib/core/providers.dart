@@ -33,6 +33,9 @@ final listingProvider = FutureProvider.family<RecipeListing, String>(
 final acquisitionsProvider = FutureProvider<List<RecipeListing>>(
   (ref) => ref.watch(marketRepositoryProvider).fetchAcquisitions(),
 );
+final forkedRecipeProvider = FutureProvider.family<RecipeListing, String>(
+  (ref, id) => ref.watch(marketRepositoryProvider).fetchForkedRecipe(id),
+);
 final myListingsProvider = FutureProvider<List<MyListing>>(
   (ref) => ref.watch(marketRepositoryProvider).fetchMyListings(),
 );

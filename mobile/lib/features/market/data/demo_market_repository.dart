@@ -4,6 +4,7 @@ import '../domain/market_repository.dart';
 class DemoMarketRepository implements MarketRepository {
   final List<String> _acquiredIds = [];
   final List<String> _manualVoteIds = [];
+  final Map<String, RecipeListing> _forkedRecipes = {};
   int _pointBalance = 1240;
 
   static final _listings = <RecipeListing>[
@@ -73,19 +74,19 @@ class DemoMarketRepository implements MarketRepository {
   Future<void> acquire(String publicId,
       {required String idempotencyKey}) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
-    if (!_acquiredIds.contains(publicId)) _acquiredIds.add(publicId);
+    await _saveFork(publicId);
   }
 
   @override
   Future<void> forkRecipe(String publicId,
       {required String idempotencyKey}) async {
-    final listing = await fetchListing(publicId);
     if (_acquiredIds.contains(publicId)) return;
+    final listing = await fetchListing(publicId);
     if (_pointBalance < listing.forkCost) {
       throw StateError('forkに必要なポイントが不足しています。');
     }
     _pointBalance -= listing.forkCost;
-    _acquiredIds.add(publicId);
+    await _saveFork(publicId);
   }
 
   @override
@@ -103,9 +104,43 @@ class DemoMarketRepository implements MarketRepository {
 
   @override
   Future<List<RecipeListing>> fetchAcquisitions() async =>
-      (await fetchListings())
-          .where((item) => _acquiredIds.contains(item.publicId))
-          .toList();
+      _forkedRecipes.values.toList(growable: false);
+
+  @override
+  Future<RecipeListing> fetchForkedRecipe(String publicId) async {
+    final recipe = _forkedRecipes[publicId];
+    if (recipe == null) throw StateError('fork済みレシピが見つかりません。');
+    return recipe;
+  }
+
+  @override
+  Future<void> updateForkedRecipe(
+    String publicId, {
+    required String title,
+    required String description,
+    required List<IngredientItem> ingredients,
+  }) async {
+    final current = await fetchForkedRecipe(publicId);
+    if (title.trim().isEmpty || ingredients.isEmpty) {
+      throw StateError('題名と1件以上の材料が必要です。');
+    }
+    _forkedRecipes[publicId] = current.copyWith(
+      title: title.trim(),
+      description: description.trim(),
+      ingredients: List<IngredientItem>.unmodifiable(ingredients),
+    );
+  }
+
+  Future<void> _saveFork(String publicId) async {
+    if (_acquiredIds.contains(publicId)) return;
+    final listing = await fetchListing(publicId);
+    _acquiredIds.add(publicId);
+    _forkedRecipes[publicId] = listing.copyWith(
+      title: '${listing.title}（fork）',
+      ingredients: List<IngredientItem>.of(listing.ingredients),
+      isAcquired: true,
+    );
+  }
 
   @override
   Future<List<MyListing>> fetchMyListings() async => [

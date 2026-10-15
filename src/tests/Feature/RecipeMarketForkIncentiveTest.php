@@ -68,6 +68,37 @@ class RecipeMarketForkIncentiveTest extends TestCase
         $this->actingAs($voter)->postJson("/api/recipe-market/{$listing->id}/manual-votes", [], ['Idempotency-Key' => (string) Str::uuid()])->assertUnprocessable();
     }
 
+    public function test_fork_creates_an_editable_draft_without_changing_the_source_recipe(): void
+    {
+        [$listing] = $this->listing();
+        $user = User::factory()->create();
+        PointTransaction::query()->create(['user_id' => $user->id, 'type' => PointTransactionType::Bonus, 'points' => 5, 'description' => 'test']);
+        $sourceItem = $listing->recipeVersion->items()->firstOrFail();
+
+        $response = $this->actingAs($user)
+            ->postJson("/api/recipe-market/{$listing->id}/forks", [], ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertCreated()
+            ->assertJsonPath('data.new_recipe_version_status', RecipeVersionStatus::Draft->value);
+
+        $newRecipeId = $response->json('data.new_recipe_id');
+        $newVersionId = $response->json('data.new_recipe_version_id');
+        $forkedItem = RecipeVersionItem::query()->where('recipe_version_id', $newVersionId)->firstOrFail();
+
+        $this->assertDatabaseHas('recipes', ['id' => $newRecipeId, 'owner_user_id' => $user->id, 'type' => RecipeType::My->value]);
+        $this->assertDatabaseHas('recipe_versions', ['id' => $newVersionId, 'recipe_id' => $newRecipeId, 'status' => RecipeVersionStatus::Draft->value]);
+
+        $this->actingAs($user)->patchJson("/api/recipes/{$newRecipeId}", [
+            'name' => '自分用アレンジ',
+            'description' => 'fork後に編集',
+        ])->assertOk()->assertJsonPath('data.name', '自分用アレンジ');
+        $this->actingAs($user)->patchJson("/api/recipe-version-items/{$forkedItem->id}", [
+            'quantity' => '2.500',
+        ])->assertOk()->assertJsonPath('data.quantity', '2.500');
+
+        $this->assertDatabaseHas('recipe_version_items', ['id' => $sourceItem->id, 'quantity' => '1.000']);
+        $this->assertDatabaseHas('recipe_version_items', ['id' => $forkedItem->id, 'quantity' => '2.500']);
+    }
+
     public function test_second_and_later_completed_orders_each_add_one_vote_without_point_ledger(): void
     {
         [$listing] = $this->listing();

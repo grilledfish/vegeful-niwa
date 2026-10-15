@@ -69,9 +69,8 @@ class RecipeForkService
             $version = RecipeVersion::query()->create([
                 'recipe_id' => $recipe->id,
                 'version_no' => 1,
-                'status' => RecipeVersionStatus::Active,
+                'status' => RecipeVersionStatus::Draft,
                 'note' => '公開レシピからfork',
-                'published_at' => now(),
                 'created_by' => $actor->id,
             ]);
             foreach ($listing->recipeVersion->items as $item) {
@@ -135,6 +134,8 @@ class RecipeForkService
             return [
                 'fork_id' => $forkId,
                 'new_recipe_id' => $recipe->id,
+                'new_recipe_version_id' => $version->id,
+                'new_recipe_version_status' => $version->status->value,
                 'points_spent' => $cost,
                 'author_points_awarded' => $cost,
                 'beneficiary_author_id' => $listing->owner_user_id,

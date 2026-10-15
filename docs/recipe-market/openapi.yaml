@@ -20,8 +20,30 @@ paths:
         - {$ref: '#/components/parameters/Listing'}
         - {$ref: '#/components/parameters/IdempotencyKey'}
       responses:
-        '201': {description: fork成功}
+        '201':
+          description: fork成功。編集対象のレシピIDとDRAFT版IDを返す
         '409': {description: 冪等キー競合または処理中}
+        '422': {$ref: '#/components/responses/BusinessError'}
+  /api/recipes/{recipe}:
+    patch:
+      summary: forkしたMYレシピの名称・説明を更新
+      security: [{ sanctum: [] }]
+      parameters:
+        - {$ref: '#/components/parameters/Recipe'}
+      responses:
+        '200': {description: 更新成功}
+        '403': {description: 所有者以外は更新不可}
+        '422': {$ref: '#/components/responses/BusinessError'}
+  /api/recipe-version-items/{item}:
+    patch:
+      summary: fork時に作成されたDRAFT版の材料を更新
+      security: [{ sanctum: [] }]
+      parameters:
+        - {$ref: '#/components/parameters/RecipeVersionItem'}
+      responses:
+        '200': {description: 更新成功}
+        '403': {description: 所有者以外は更新不可}
+        '409': {description: DRAFT以外の版は更新不可}
         '422': {$ref: '#/components/responses/BusinessError'}
   /api/recipe-market/{listing}/manual-votes:
     post:
@@ -48,6 +70,16 @@ components:
       in: header
       required: true
       schema: {type: string, maxLength: 128}
+    Recipe:
+      name: recipe
+      in: path
+      required: true
+      schema: {type: integer}
+    RecipeVersionItem:
+      name: item
+      in: path
+      required: true
+      schema: {type: integer}
   responses:
     BusinessError:
       description: 残高・保有上限・公開状態等の業務エラー

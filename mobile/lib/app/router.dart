@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/acquisitions/presentation/acquisitions_screen.dart';
+import '../features/acquisitions/presentation/forked_recipe_edit_screen.dart';
 import '../features/auth/presentation/auth_controller.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
@@ -81,6 +82,12 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/market/:id/report',
         builder: (context, state) =>
             ReportScreen(publicId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/acquisitions/:id/edit',
+        builder: (context, state) => ForkedRecipeEditScreen(
+          publicId: state.pathParameters['id']!,
+        ),
       ),
       GoRoute(
         path: '/listing/new',

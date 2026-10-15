@@ -38,18 +38,21 @@ class RecipeListing {
   final bool isAcquired;
 
   RecipeListing copyWith({
+    String? title,
+    String? description,
+    List<IngredientItem>? ingredients,
     bool? isAcquired,
     int? voteCount,
     bool? hasManualVoted,
   }) =>
       RecipeListing(
         publicId: publicId,
-        title: title,
-        description: description,
+        title: title ?? this.title,
+        description: description ?? this.description,
         ownerName: ownerName,
         ownerBio: ownerBio,
         imageUrl: imageUrl,
-        ingredients: ingredients,
+        ingredients: ingredients ?? this.ingredients,
         publishedAt: publishedAt,
         forkCost: forkCost,
         authorIncentive: authorIncentive,
