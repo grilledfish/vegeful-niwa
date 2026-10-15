@@ -9,6 +9,8 @@ use App\Models\CustomerOrder;
 use App\Models\Ingredient;
 use App\Models\PickupSlot;
 use App\Models\Product;
+use App\Models\RecipeAcquisition;
+use App\Models\RecipeMarketListing;
 use App\Models\RecipeVersion;
 use App\Models\StockMovement;
 use App\Models\Store;
@@ -86,13 +88,24 @@ class CustomerOrderService
     private function prepareItem(array $input, User $user, int $index): array
     {
         $product = Product::query()->findOrFail($input['product_id']);
+        $listing = isset($input['recipe_market_listing_id'])
+            ? RecipeMarketListing::query()->findOrFail($input['recipe_market_listing_id'])
+            : null;
         $version = RecipeVersion::query()->with(['recipe', 'items.ingredient'])->findOrFail($input['recipe_version_id']);
         $key = "items.$index.recipe_version_id";
         if (! $product->active) {
             throw ValidationException::withMessages(["items.$index.product_id" => '無効な商品は注文できません。']);
         }
-        if ($version->status !== RecipeVersionStatus::Active || $product->standard_recipe_id !== $version->recipe_id) {
+        if ($version->status !== RecipeVersionStatus::Active || ($listing === null && $product->standard_recipe_id !== $version->recipe_id)) {
             throw ValidationException::withMessages([$key => '商品に対応するACTIVEなレシピ版を指定してください。']);
+        }
+        if ($listing !== null) {
+            if ($listing->recipe_version_id !== $version->id || ! app(RecipeMarketService::class)->publicQuery()->whereKey($listing->id)->exists()) {
+                throw ValidationException::withMessages(["items.$index.recipe_market_listing_id" => '公開中のレシピ版を指定してください。']);
+            }
+            if (! RecipeAcquisition::query()->where('user_id', $user->id)->where('recipe_market_listing_id', $listing->id)->exists()) {
+                throw ValidationException::withMessages(["items.$index.recipe_market_listing_id" => '取得済みの公開レシピだけを注文できます。']);
+            }
         }
         if ($version->items->isEmpty() || $version->items->contains(fn ($item) => ! $item->ingredient->active)) {
             throw ValidationException::withMessages([$key => 'レシピに無効または未登録の材料があります。']);
@@ -115,7 +128,7 @@ class CustomerOrderService
         $cost = $this->round2($cost);
 
         return [
-            'product_id' => $product->id, 'recipe_version_id' => $version->id, 'quantity' => $quantity,
+            'product_id' => $product->id, 'recipe_version_id' => $version->id, 'recipe_market_listing_id' => $listing?->id, 'quantity' => $quantity,
             'unit_price' => $product->selling_price, 'amount' => $amount, 'cost_amount' => $cost,
             'gross_profit' => bcsub($amount, $cost, 2), 'tax_rate' => $product->tax_rate,
             'product_snapshot_json' => ['id' => $product->id, 'code' => $product->product_code, 'name' => $product->name, 'selling_price' => $product->selling_price, 'tax_rate' => $product->tax_rate],

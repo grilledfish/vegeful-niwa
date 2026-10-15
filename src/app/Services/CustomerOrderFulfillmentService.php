@@ -17,7 +17,10 @@ use Illuminate\Validation\ValidationException;
 
 class CustomerOrderFulfillmentService
 {
-    public function __construct(private readonly SaleService $saleService) {}
+    public function __construct(
+        private readonly SaleService $saleService,
+        private readonly PurchaseCompletionService $purchaseCompletionService,
+    ) {}
 
     public function accept(CustomerOrder $order, User $user): CustomerOrder
     {
@@ -38,6 +41,7 @@ class CustomerOrderFulfillmentService
                 $sale->items()->create([
                     'product_id' => $orderItem->product_id,
                     'recipe_version_id' => $orderItem->recipe_version_id,
+                    'recipe_market_listing_id' => $orderItem->recipe_market_listing_id,
                     'quantity' => $orderItem->quantity,
                     'unit_price' => $orderItem->unit_price,
                     'amount' => $orderItem->amount,
@@ -75,6 +79,9 @@ class CustomerOrderFulfillmentService
             };
             $before = $locked->status;
             $locked->update(['status' => $target, $timestamp => now(), 'version' => $locked->version + 1]);
+            if ($target === CustomerOrderStatus::Completed) {
+                $this->purchaseCompletionService->complete($locked->refresh()->load('items'));
+            }
             app(AuditLogService::class)->record(AuditAction::Update, 'CUSTOMER_ORDER', $locked->id, ['status' => $before->value, 'version' => $expectedVersion], ['status' => $target->value, 'version' => $locked->version], [], $user);
 
             return $locked->refresh()->load(['store', 'pickupSlot', 'items']);

@@ -34,7 +34,7 @@ class PointsScreen extends ConsumerWidget {
                 error: (_, __) => const Text('取得できませんでした',
                     style: TextStyle(color: Colors.white))),
             const SizedBox(height: 10),
-            const Text('レシピ取得ではポイントを消費しません',
+            const Text('forkは5pt消費・元作者へ5pt付与、手動投票は1ptです',
                 style: TextStyle(color: Color(0xFFD9EEE2))),
           ]),
         ),

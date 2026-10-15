@@ -3,6 +3,8 @@ import '../domain/market_repository.dart';
 
 class DemoMarketRepository implements MarketRepository {
   final List<String> _acquiredIds = [];
+  final List<String> _manualVoteIds = [];
+  int _pointBalance = 1240;
 
   static final _listings = <RecipeListing>[
     RecipeListing(
@@ -57,8 +59,12 @@ class DemoMarketRepository implements MarketRepository {
   Future<List<RecipeListing>> fetchListings() async {
     await Future<void>.delayed(const Duration(milliseconds: 450));
     return _listings
-        .map((item) =>
-            item.copyWith(isAcquired: _acquiredIds.contains(item.publicId)))
+        .map((item) => item.copyWith(
+              isAcquired: _acquiredIds.contains(item.publicId),
+              voteCount: item.voteCount +
+                  (_manualVoteIds.contains(item.publicId) ? 1 : 0),
+              hasManualVoted: _manualVoteIds.contains(item.publicId),
+            ))
         .toList();
   }
 
@@ -71,6 +77,31 @@ class DemoMarketRepository implements MarketRepository {
       {required String idempotencyKey}) async {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     if (!_acquiredIds.contains(publicId)) _acquiredIds.add(publicId);
+  }
+
+  @override
+  Future<void> forkRecipe(String publicId,
+      {required String idempotencyKey}) async {
+    final listing = await fetchListing(publicId);
+    if (_acquiredIds.contains(publicId)) return;
+    if (_pointBalance < listing.forkCost) {
+      throw StateError('forkに必要なポイントが不足しています。');
+    }
+    _pointBalance -= listing.forkCost;
+    _acquiredIds.add(publicId);
+  }
+
+  @override
+  Future<void> manualVote(String publicId,
+      {required String idempotencyKey}) async {
+    if (_manualVoteIds.contains(publicId)) {
+      throw StateError('このレシピには投票済みです。');
+    }
+    if (_pointBalance < 1) {
+      throw StateError('投票に必要なポイントが不足しています。');
+    }
+    _pointBalance -= 1;
+    _manualVoteIds.add(publicId);
   }
 
   @override
@@ -106,7 +137,7 @@ class DemoMarketRepository implements MarketRepository {
   }
 
   @override
-  Future<int> fetchPointBalance() async => 1240;
+  Future<int> fetchPointBalance() async => _pointBalance;
 
   @override
   Future<List<PointEntry>> fetchPointLedger() async => [

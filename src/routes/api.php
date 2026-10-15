@@ -31,6 +31,7 @@ use App\Http\Controllers\Api\RecipeController;
 use App\Http\Controllers\Api\RecipeIngredientController;
 use App\Http\Controllers\Api\RecipeMarketCommentController;
 use App\Http\Controllers\Api\RecipeMarketController;
+use App\Http\Controllers\Api\RecipeMarketIncentiveController;
 use App\Http\Controllers\Api\RecipeMarketReactionController;
 use App\Http\Controllers\Api\RecipeVersionController;
 use App\Http\Controllers\Api\RecipeVersionItemController;
@@ -178,6 +179,9 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::post('recipe-market/{listing}/archive', [RecipeMarketController::class, 'archive']);
     Route::post('recipe-market/{listing}/link-token/rotate', [RecipeMarketController::class, 'rotateToken']);
     Route::post('recipe-market/{listing}/acquire', [RecipeMarketController::class, 'acquire']);
+    Route::get('recipe-market/{listing}/fork-quote', [RecipeMarketIncentiveController::class, 'forkQuote']);
+    Route::post('recipe-market/{listing}/forks', [RecipeMarketIncentiveController::class, 'fork']);
+    Route::post('recipe-market/{listing}/manual-votes', [RecipeMarketIncentiveController::class, 'manualVote']);
     Route::get('my/recipe-acquisitions', [RecipeMarketController::class, 'mine']);
     Route::put('recipe-market/{listing}/favorite', [RecipeMarketReactionController::class, 'favorite']);
     Route::put('recipe-market/{listing}/rating', [RecipeMarketReactionController::class, 'rating']);

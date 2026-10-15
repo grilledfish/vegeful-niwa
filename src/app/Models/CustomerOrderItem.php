@@ -6,7 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['customer_order_id', 'product_id', 'recipe_version_id', 'quantity', 'unit_price', 'amount', 'cost_amount', 'gross_profit', 'tax_rate', 'product_snapshot_json', 'recipe_snapshot_json', 'material_snapshot_json', 'allergen_snapshot_json'])]
+#[Fillable(['customer_order_id', 'product_id', 'recipe_version_id', 'recipe_market_listing_id', 'quantity', 'unit_price', 'amount', 'cost_amount', 'gross_profit', 'tax_rate', 'product_snapshot_json', 'recipe_snapshot_json', 'material_snapshot_json', 'allergen_snapshot_json'])]
 class CustomerOrderItem extends Model
 {
     public function customerOrder(): BelongsTo

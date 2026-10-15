@@ -17,20 +17,22 @@ class RecipeDetailScreen extends ConsumerStatefulWidget {
 
 class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
   bool _acquiring = false;
+  bool _voting = false;
 
   Future<void> _acquire() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('このレシピを取得しますか？'),
-        content: const Text('取得は無料です。ポイントは消費されません。取得時点の内容が保存されます。'),
+        title: const Text('このレシピをforkしますか？'),
+        content: Text(
+            '${ref.read(listingProvider(widget.publicId)).valueOrNull?.forkCost ?? 5}ptを消費し、元作者へ${ref.read(listingProvider(widget.publicId)).valueOrNull?.authorIncentive ?? 5}ptを付与します。'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
               child: const Text('キャンセル')),
           FilledButton(
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('無料で取得')),
+              child: const Text('forkする')),
         ],
       ),
     );
@@ -39,7 +41,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
     try {
       await ref
           .read(marketRepositoryProvider)
-          .acquire(widget.publicId, idempotencyKey: const Uuid().v4());
+          .forkRecipe(widget.publicId, idempotencyKey: const Uuid().v4());
       ref.invalidate(listingProvider(widget.publicId));
       ref.invalidate(marketListingsProvider);
       ref.invalidate(acquisitionsProvider);
@@ -52,7 +54,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
               size: 48,
               color: Color(0xFF236A4A),
             ),
-            title: const Text('取得しました'),
+            title: const Text('forkしました'),
             content: const Text(
               '「取得済み」からいつでも確認できます。',
               textAlign: TextAlign.center,
@@ -68,6 +70,20 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
       }
     } finally {
       if (mounted) setState(() => _acquiring = false);
+    }
+  }
+
+  Future<void> _manualVote() async {
+    setState(() => _voting = true);
+    try {
+      await ref
+          .read(marketRepositoryProvider)
+          .manualVote(widget.publicId, idempotencyKey: const Uuid().v4());
+      ref.invalidate(listingProvider(widget.publicId));
+      ref.invalidate(pointBalanceProvider);
+      ref.invalidate(pointLedgerProvider);
+    } finally {
+      if (mounted) setState(() => _voting = false);
     }
   }
 
@@ -114,6 +130,19 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
               const SizedBox(height: 8),
               Text('公開日 ${DateFormat('yyyy年M月d日').format(item.publishedAt)}',
                   style: TextStyle(color: Colors.grey.shade700)),
+              const SizedBox(height: 18),
+              Row(children: [
+                const Icon(Icons.how_to_vote_outlined),
+                const SizedBox(width: 8),
+                Text('${item.voteCount}票'),
+                const Spacer(),
+                OutlinedButton.icon(
+                  onPressed:
+                      _voting || item.hasManualVoted ? null : _manualVote,
+                  icon: const Icon(Icons.thumb_up_alt_outlined),
+                  label: Text(item.hasManualVoted ? '投票済み' : '1ptで投票'),
+                ),
+              ]),
               const SizedBox(height: 18),
               Text(item.description,
                   style: const TextStyle(fontSize: 16, height: 1.7)),
@@ -172,7 +201,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
                     ? '取得しています…'
                     : listing.value!.isAcquired
                         ? '取得済み'
-                        : '無料で取得する'),
+                        : '${listing.value!.forkCost}ptでforkする'),
               ),
             ),
     );

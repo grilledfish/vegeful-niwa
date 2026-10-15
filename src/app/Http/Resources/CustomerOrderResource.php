@@ -33,6 +33,7 @@ class CustomerOrderResource extends JsonResource
                 'id' => $item->id,
                 'product_id' => $item->product_id,
                 'recipe_version_id' => $item->recipe_version_id,
+                'recipe_market_listing_id' => $item->recipe_market_listing_id,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price,
                 'amount' => $item->amount,

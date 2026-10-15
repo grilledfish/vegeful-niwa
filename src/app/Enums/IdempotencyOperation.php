@@ -50,4 +50,6 @@ enum IdempotencyOperation: string
     case MarketRatingUpdate = 'MARKET_RATING_UPDATE';
     case MarketRatingCancel = 'MARKET_RATING_CANCEL';
     case MarketReactionModerate = 'MARKET_REACTION_MODERATE';
+    case MarketRecipeFork = 'MARKET_RECIPE_FORK';
+    case MarketManualVote = 'MARKET_MANUAL_VOTE';
 }

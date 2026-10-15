@@ -19,6 +19,7 @@ class StoreCustomerOrderRequest extends FormRequest
             'items' => ['required', 'array', 'min:1', 'max:20'],
             'items.*.product_id' => ['required', 'integer', 'distinct', 'exists:products,id'],
             'items.*.recipe_version_id' => ['required', 'integer', 'exists:recipe_versions,id'],
+            'items.*.recipe_market_listing_id' => ['nullable', 'integer', 'exists:recipe_market_listings,id'],
             'items.*.quantity' => ['required', 'numeric', 'decimal:0,3', 'gt:0', 'max:99999999999.999'],
         ];
     }

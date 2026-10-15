@@ -16,6 +16,10 @@ class RecipeListing {
     required this.imageUrl,
     required this.ingredients,
     required this.publishedAt,
+    this.forkCost = 5,
+    this.authorIncentive = 5,
+    this.voteCount = 0,
+    this.hasManualVoted = false,
     this.isAcquired = false,
   });
 
@@ -27,9 +31,18 @@ class RecipeListing {
   final String imageUrl;
   final List<IngredientItem> ingredients;
   final DateTime publishedAt;
+  final int forkCost;
+  final int authorIncentive;
+  final int voteCount;
+  final bool hasManualVoted;
   final bool isAcquired;
 
-  RecipeListing copyWith({bool? isAcquired}) => RecipeListing(
+  RecipeListing copyWith({
+    bool? isAcquired,
+    int? voteCount,
+    bool? hasManualVoted,
+  }) =>
+      RecipeListing(
         publicId: publicId,
         title: title,
         description: description,
@@ -38,6 +51,10 @@ class RecipeListing {
         imageUrl: imageUrl,
         ingredients: ingredients,
         publishedAt: publishedAt,
+        forkCost: forkCost,
+        authorIncentive: authorIncentive,
+        voteCount: voteCount ?? this.voteCount,
+        hasManualVoted: hasManualVoted ?? this.hasManualVoted,
         isAcquired: isAcquired ?? this.isAcquired,
       );
 }

@@ -12,6 +12,7 @@ use App\Models\RecipeMarketReport;
 use App\Services\RecipeMarketImageService;
 use App\Services\RecipeMarketService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 
@@ -274,6 +275,8 @@ class RecipeMarketController extends Controller
         $count = $ratings->count();
         $average = $count > 0 ? bcdiv((string) $ratings->sum(), (string) $count, 2) : null;
         $distribution = collect(range(1, 5))->mapWithKeys(fn (int $rating): array => [(string) $rating => $ratings->filter(fn (int $value): bool => $value === $rating)->count()])->all();
+        $voteCount = (int) DB::table('recipe_vote_events')->where('recipe_market_listing_id', $listing->id)->sum('value');
+        $viewerId = auth()->id();
 
         return [
             'id' => $listing->id,
@@ -282,6 +285,15 @@ class RecipeMarketController extends Controller
             'title' => $listing->title,
             'description' => $listing->description,
             'published_at' => $listing->published_at,
+            'fork' => [
+                'cost' => $listing->free_at === null ? 5 : 0,
+                'author_incentive' => $listing->free_at === null ? 5 : 0,
+                'free_at' => $listing->free_at,
+            ],
+            'votes' => [
+                'count' => $voteCount,
+                'manual_voted' => $viewerId !== null && DB::table('manual_votes')->where('user_id', $viewerId)->where('recipe_market_listing_id', $listing->id)->exists(),
+            ],
             'recipe' => $listing->recipe ? ['id' => $listing->recipe->id, 'name' => $listing->recipe->name, 'description' => $listing->recipe->description] : null,
             'recipe_version' => $listing->recipeVersion ? ['id' => $listing->recipeVersion->id, 'version_no' => $listing->recipeVersion->version_no, 'items' => $listing->recipeVersion->items->map(fn ($item) => ['ingredient_id' => $item->ingredient_id, 'ingredient_name' => $item->ingredient?->name, 'quantity' => $item->quantity, 'unit' => $item->unit ?? null])->values()] : null,
             'owner' => $listing->owner ? ['display_name' => $listing->owner->marketProfile?->display_name ?? $listing->owner->display_name, 'bio' => $listing->owner->marketProfile?->bio, 'icon_identifier' => $listing->owner->marketProfile?->icon_identifier, 'listing_count' => RecipeMarketListing::query()->where('owner_user_id', $listing->owner->id)->where('status', 'PUBLIC')->count()] : null,

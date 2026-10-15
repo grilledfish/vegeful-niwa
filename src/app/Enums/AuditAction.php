@@ -49,4 +49,7 @@ enum AuditAction: string
     case MarketComment = 'MARKET_COMMENT';
     case MarketCommentModerate = 'MARKET_COMMENT_MODERATE';
     case MarketCommentReport = 'MARKET_COMMENT_REPORT';
+    case RecipeFork = 'RECIPE_FORK';
+    case MarketManualVote = 'MARKET_MANUAL_VOTE';
+    case MarketRepeatPurchaseVote = 'MARKET_REPEAT_PURCHASE_VOTE';
 }

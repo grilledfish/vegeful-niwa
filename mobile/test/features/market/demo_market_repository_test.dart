@@ -19,4 +19,32 @@ void main() {
     expect(listings, isNotEmpty);
     expect(listings.first.ingredients, isNotEmpty);
   });
+
+  test('forkは5pt消費し同じレシピを重複forkしない', () async {
+    final repository = DemoMarketRepository();
+    final before = await repository.fetchPointBalance();
+    await repository.forkRecipe('recipe-tomato-001',
+        idempotencyKey: 'fork-operation');
+    await repository.forkRecipe('recipe-tomato-001',
+        idempotencyKey: 'fork-operation');
+
+    expect(await repository.fetchPointBalance(), before - 5);
+    expect(await repository.fetchAcquisitions(), hasLength(1));
+  });
+
+  test('手動投票は1pt消費し票数と投票済み状態を更新する', () async {
+    final repository = DemoMarketRepository();
+    final before = await repository.fetchPointBalance();
+    await repository.manualVote('recipe-pumpkin-002',
+        idempotencyKey: 'vote-operation');
+
+    final listing = await repository.fetchListing('recipe-pumpkin-002');
+    expect(await repository.fetchPointBalance(), before - 1);
+    expect(listing.voteCount, 1);
+    expect(listing.hasManualVoted, isTrue);
+    expect(
+        () => repository.manualVote('recipe-pumpkin-002',
+            idempotencyKey: 'another-operation'),
+        throwsA(isA<StateError>()));
+  });
 }

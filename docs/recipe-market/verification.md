@@ -1,0 +1,23 @@
+# forkインセンティブ検証記録
+
+更新日: 2026-10-15
+
+| 対象 | コマンド | 結果 |
+| --- | --- | --- |
+| 基準環境 | `docker compose ps` | 初回はDocker停止。Docker Desktop起動後に実行環境を構築 |
+| Flutter基準 | `flutter --version` | ホストのFlutter 3.29.2 x64は異常終了。代替として固定版3.35.4コンテナを使用 |
+| PostgreSQL migration | `docker compose exec app php artisan migrate:fresh --seed --force` | 成功。2026-10-15 migrationを含む全migration成功 |
+| 専用Feature | `php artisan test --compact tests/Feature/RecipeMarketForkIncentiveTest.php` | 3 tests / 28 assertions 成功 |
+| 関連回帰 | Point、snapshot、order、payment、fulfillment、reactionの7ファイル | 18 tests / 169 assertions 成功 |
+| 全PHP回帰 | `docker compose exec app php artisan test --compact` | 327 tests / 1810 assertions 成功 |
+| Pint | 変更PHPファイルを`./vendor/bin/pint --format agent` | 成功、migration 1ファイルを整形 |
+| Vue build | `docker compose exec node npm run build` | 成功、33 modules transformed |
+| Flutter format/analyze/test | Flutter 3.35.4コンテナで`dart format lib test && flutter analyze && flutter test` | format成功、analyze 0 issues、全10 tests成功 |
+
+## 受入対応
+
+- I01/I02/I04/I05: 有料・無料fork、直接作者付与、冪等再送を専用Feature Testで確認。
+- I06: 無料レシピ手動票の-1/0、票+1、お気に入り、再投票拒否を確認。
+- I07/I08: 初回0、2回目以降各1、同一注文数量非依存、票によるポイント台帳更新なしをService Testで確認。
+- I09/I11: 部分返金・後日取消、無料移行暦計算、ランキングは未決事項のため未実装。
+

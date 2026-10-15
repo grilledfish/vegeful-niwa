@@ -577,3 +577,12 @@
 - LaravelモバイルAPI、画像アップロード、共有リンク、実端末失効はバックエンド契約確定後にデモRepositoryから差し替える。
 - DemoMarketRepositoryの取得冪等性と公開レシピ材料データのUnit testを追加した。
 - GitHub Actions run `38139361222`でFlutter format、analyze、全test、PHPUnit、Pint、Frontend production buildが成功した。
+# 2026-10-15 forkインセンティブ更新
+
+- 既存`RecipeMarketService::publicQuery()`、`PointService`、`CustomerOrderFulfillmentService`を再利用し、公開可否・残高・注文完了の正本を増やさずに接続した。
+- 有料forkは同一transactionでMYレシピと版・材料を複製し、`FORK_SPEND -5`と`FORK_INCENTIVE +5`を同じoperationに保存する。無料forkは0/0でポイント台帳を作らない。保有上限5、自作拒否、公開状態・残高再確認を実装した。
+- 手動票は1ユーザー×1Listingの一意制約、-1/+1または無料作者0、票イベント、お気に入りupsertを同一transactionで処理する。
+- 注文明細へListing参照を追加し、サーバーの`COMPLETED`遷移時に購入系列を直列更新する。初回0、2回目以降各1票で、自動票はポイント台帳を更新しない。
+- Flutter詳細画面にforkの費用・作者付与説明、1pt手動投票、票数を追加し、ポイント画面の説明を新制度へ更新した。
+- 検証: PostgreSQL全migration成功、専用3 tests / 28 assertions、関連18 tests / 169 assertions、全327 tests / 1810 assertions、Pint、Vue production buildが成功した。FlutterはホストSDKが異常終了したため固定版3.35.4コンテナへ切替え、format、analyze（0 issues）、全10 testsが成功した。
+- 保留: 無料移行定期ジョブ、ランキング、部分返金・後日取消、本人fork、停止・退会作者の扱い。

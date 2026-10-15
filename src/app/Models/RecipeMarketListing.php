@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
-#[Fillable(['recipe_id', 'recipe_version_id', 'owner_user_id', 'public_identifier', 'title', 'description', 'status', 'published_at', 'unpublished_at', 'legacy_public', 'link_token_hash', 'link_token_issued_at', 'link_token_revoked_at', 'status_reason'])]
+#[Fillable(['recipe_id', 'recipe_version_id', 'owner_user_id', 'public_identifier', 'title', 'description', 'status', 'published_at', 'free_at', 'unpublished_at', 'legacy_public', 'link_token_hash', 'link_token_issued_at', 'link_token_revoked_at', 'status_reason'])]
 #[Hidden(['link_token_hash', 'link_token_revoked_at'])]
 class RecipeMarketListing extends Model
 {
@@ -22,7 +22,7 @@ class RecipeMarketListing extends Model
 
     protected function casts(): array
     {
-        return ['published_at' => 'datetime', 'unpublished_at' => 'datetime', 'link_token_issued_at' => 'datetime', 'link_token_revoked_at' => 'datetime', 'legacy_public' => 'boolean'];
+        return ['published_at' => 'datetime', 'free_at' => 'datetime', 'unpublished_at' => 'datetime', 'link_token_issued_at' => 'datetime', 'link_token_revoked_at' => 'datetime', 'legacy_public' => 'boolean'];
     }
 
     public function recipe(): BelongsTo

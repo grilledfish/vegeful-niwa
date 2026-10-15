@@ -1,0 +1,54 @@
+openapi: 3.1.0
+info:
+  title: Vegeful Niwa Recipe Market Incentive API
+  version: 2026-10-15
+paths:
+  /api/recipe-market/{listing}/fork-quote:
+    get:
+      summary: fork見積
+      security: [{ sanctum: [] }]
+      parameters:
+        - {$ref: '#/components/parameters/Listing'}
+      responses:
+        '200': {description: 見積成功}
+        '422': {$ref: '#/components/responses/BusinessError'}
+  /api/recipe-market/{listing}/forks:
+    post:
+      summary: レシピfork確定
+      security: [{ sanctum: [] }]
+      parameters:
+        - {$ref: '#/components/parameters/Listing'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '201': {description: fork成功}
+        '409': {description: 冪等キー競合または処理中}
+        '422': {$ref: '#/components/responses/BusinessError'}
+  /api/recipe-market/{listing}/manual-votes:
+    post:
+      summary: 1pt手動投票
+      security: [{ sanctum: [] }]
+      parameters:
+        - {$ref: '#/components/parameters/Listing'}
+        - {$ref: '#/components/parameters/IdempotencyKey'}
+      responses:
+        '201': {description: 投票成功}
+        '409': {description: 冪等キー競合または処理中}
+        '422': {$ref: '#/components/responses/BusinessError'}
+components:
+  securitySchemes:
+    sanctum: {type: http, scheme: bearer}
+  parameters:
+    Listing:
+      name: listing
+      in: path
+      required: true
+      schema: {type: integer}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: {type: string, maxLength: 128}
+  responses:
+    BusinessError:
+      description: 残高・保有上限・公開状態等の業務エラー
+
