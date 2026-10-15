@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../core/providers.dart';
 import '../../../core/widgets/async_value_view.dart';
 import '../domain/market_models.dart';
+import 'widgets/recipe_image.dart';
 
 class MarketScreen extends ConsumerWidget {
   const MarketScreen({super.key});
@@ -92,16 +92,7 @@ class RecipeCard extends StatelessWidget {
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             AspectRatio(
               aspectRatio: 16 / 9,
-              child: CachedNetworkImage(
-                imageUrl: item.imageUrl,
-                fit: BoxFit.cover,
-                placeholder: (_, __) => const ColoredBox(
-                    color: Color(0xFFE8EEE8),
-                    child: Center(child: CircularProgressIndicator())),
-                errorWidget: (_, __, ___) => const ColoredBox(
-                    color: Color(0xFFE8EEE8),
-                    child: Icon(Icons.restaurant, size: 50)),
-              ),
+              child: RecipeImage(source: item.imageUrl, fit: BoxFit.cover),
             ),
             Padding(
               padding: const EdgeInsets.all(16),

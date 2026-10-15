@@ -1,4 +1,3 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +6,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../../core/providers.dart';
 import '../../../core/widgets/async_value_view.dart';
+import 'widgets/recipe_image.dart';
 
 class RecipeDetailScreen extends ConsumerStatefulWidget {
   const RecipeDetailScreen({required this.publicId, super.key});
@@ -99,12 +99,8 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
             expandedHeight: 280,
             pinned: true,
             flexibleSpace: FlexibleSpaceBar(
-                background: CachedNetworkImage(
-                    imageUrl: item.imageUrl,
-                    fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => const ColoredBox(
-                        color: Color(0xFFE8EEE8),
-                        child: Icon(Icons.restaurant, size: 64)))),
+                background:
+                    RecipeImage(source: item.imageUrl, fit: BoxFit.cover)),
             actions: [
               IconButton(
                   onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
