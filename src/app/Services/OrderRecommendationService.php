@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AuditAction;
 use App\Enums\OrderRecommendationStatus;
 use App\Enums\PurchaseStatus;
+use App\Models\DemandForecastRun;
 use App\Models\OrderRecommendation;
 use App\Models\OrderRecommendationItem;
 use App\Models\PurchaseItem;
@@ -15,11 +16,14 @@ use Illuminate\Validation\ValidationException;
 
 class OrderRecommendationService
 {
-    public function __construct(private readonly PurchaseService $purchases) {}
+    public function __construct(private readonly PurchaseService $purchases, private readonly PhaseThreeDemandService $phaseThree) {}
 
     public function create(array $data, User $user): OrderRecommendation
     {
         return DB::transaction(function () use ($data, $user): OrderRecommendation {
+            $phaseThreeDemand = isset($data['forecast_run_id'])
+                ? collect($this->phaseThree->ingredientDemand(DemandForecastRun::query()->findOrFail($data['forecast_run_id'])))->keyBy('ingredient_id')
+                : collect();
             $recommendation = OrderRecommendation::query()->create([
                 'business_date' => $data['business_date'], 'observed_at' => $data['observed_at'],
                 'weather_code' => $data['weather_code'], 'weather_note' => $data['weather_note'] ?? null,
@@ -31,7 +35,9 @@ class OrderRecommendationService
                     throw ValidationException::withMessages(['items' => '無効な原材料または仕入先は使用できません。']);
                 }
                 $coverage = $input['coverage_days'] ?? $setting->default_coverage_days;
-                $forecast = bcmul($input['daily_forecast_quantity'], $coverage, 3);
+                $converted = $phaseThreeDemand->get($setting->ingredient_id);
+                $dailyForecast = $converted['forecast_demand_quantity'] ?? $input['daily_forecast_quantity'];
+                $forecast = bcmul($dailyForecast, $coverage, 3);
                 $unreceived = $this->unreceived($setting->ingredient_id, $setting->supplier_id);
                 $raw = bcsub(bcadd($forecast, $setting->ingredient->safety_stock, 3), bcadd($input['observed_stock_quantity'], $unreceived, 3), 3);
                 $raw = bccomp($raw, '0.000', 3) < 0 ? '0.000' : $raw;
@@ -43,6 +49,11 @@ class OrderRecommendationService
                     'coverage_days' => $coverage, 'order_unit_type' => $setting->order_unit_type, 'units_per_case' => $setting->units_per_case,
                     'raw_recommended_quantity' => $raw, 'recommended_order_quantity' => $quantity, 'recommended_order_units' => $units,
                     'actual_order_quantity' => $quantity, 'estimated_unit_price' => $input['estimated_unit_price'] ?? $setting->ingredient->moving_avg_cost,
+                    'forecast_run_id' => $converted['run_id'] ?? null,
+                    'forecast_rule_version' => $converted['rule_version'] ?? null,
+                    'forecast_conversion_snapshot' => $converted ? ['ingredient_id' => $setting->ingredient_id, 'daily_quantity' => $dailyForecast, 'coverage_days' => $coverage] : null,
+                    'forecast_source' => $converted ? 'PHASE03' : 'LEGACY',
+                    'forecast_fallback_reason' => $converted ? null : (isset($data['forecast_run_id']) ? 'NO_ACTIVE_RECIPE_CONVERSION' : null),
                 ]);
             }
             app(AuditLogService::class)->record(AuditAction::Create, 'ORDER_RECOMMENDATION', $recommendation->id, [], ['status' => 'PROPOSED', 'item_count' => count($data['items'])], [], $user);

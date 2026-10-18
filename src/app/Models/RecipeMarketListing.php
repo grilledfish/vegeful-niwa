@@ -8,13 +8,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['recipe_id', 'recipe_version_id', 'owner_user_id', 'title', 'description', 'status', 'published_at', 'unpublished_at', 'legacy_public', 'link_token_hash', 'link_token_issued_at', 'link_token_revoked_at', 'status_reason'])]
+#[Fillable(['recipe_id', 'recipe_version_id', 'owner_user_id', 'title', 'description', 'tags', 'public_identifier', 'status', 'published_at', 'unpublished_at', 'legacy_public', 'link_token_hash', 'link_token_issued_at', 'link_token_revoked_at', 'status_reason'])]
 #[Hidden(['link_token_hash', 'link_token_revoked_at'])]
 class RecipeMarketListing extends Model
 {
     protected function casts(): array
     {
-        return ['published_at' => 'datetime', 'unpublished_at' => 'datetime', 'link_token_issued_at' => 'datetime', 'link_token_revoked_at' => 'datetime', 'legacy_public' => 'boolean'];
+        return ['published_at' => 'datetime', 'unpublished_at' => 'datetime', 'link_token_issued_at' => 'datetime', 'link_token_revoked_at' => 'datetime', 'legacy_public' => 'boolean', 'tags' => 'array'];
     }
 
     public function recipe(): BelongsTo
@@ -55,6 +55,16 @@ class RecipeMarketListing extends Model
     public function images(): HasMany
     {
         return $this->hasMany(RecipeMarketImage::class);
+    }
+
+    public function interactions(): HasMany
+    {
+        return $this->hasMany(RecipeMarketInteraction::class);
+    }
+
+    public function comments(): HasMany
+    {
+        return $this->hasMany(RecipeMarketComment::class);
     }
 
     public function approvedReview(): HasMany

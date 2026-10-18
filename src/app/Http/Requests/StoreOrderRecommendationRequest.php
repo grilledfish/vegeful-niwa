@@ -15,6 +15,7 @@ class StoreOrderRecommendationRequest extends FormRequest
     {
         return [
             'business_date' => ['required', 'date_format:Y-m-d'], 'observed_at' => ['required', 'date'],
+            'forecast_run_id' => ['sometimes', 'nullable', 'integer', 'exists:demand_forecast_runs,id'],
             'weather_code' => ['required', 'string', 'max:30'], 'weather_note' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.order_setting_id' => ['required', 'integer', 'distinct', 'exists:supplier_ingredient_order_settings,id'],

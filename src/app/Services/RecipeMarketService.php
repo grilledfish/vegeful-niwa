@@ -78,6 +78,7 @@ class RecipeMarketService
                 'owner_user_id' => $actor->id,
                 'title' => $data['title'],
                 'description' => $data['description'] ?? null,
+                'public_identifier' => (string) Str::uuid(),
                 'status' => 'DRAFT',
             ]);
             $this->audit->record(AuditAction::MarketListingCreate, 'RECIPE_MARKET_LISTING', $listing->id, [], $listing->only(['recipe_id', 'recipe_version_id', 'owner_user_id', 'title', 'description', 'status']), [], $actor);
