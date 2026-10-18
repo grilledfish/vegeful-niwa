@@ -17,5 +17,7 @@ class ExampleTest extends TestCase
         $response = $this->get('/');
 
         $response->assertStatus(200);
+        $response->assertSee('<html lang="ja">', false);
+        $response->assertSee('<title>ベジフル丹羽</title>', false);
     }
 }
