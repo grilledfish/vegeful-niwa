@@ -32,6 +32,8 @@ class CustomerOrderResource extends JsonResource
             'items' => $this->whenLoaded('items', fn () => $this->items->map(fn ($item) => [
                 'id' => $item->id,
                 'product_id' => $item->product_id,
+                'offering_id' => $item->product_recipe_offering_id,
+                'listing_id' => $item->recipe_market_listing_id,
                 'recipe_version_id' => $item->recipe_version_id,
                 'quantity' => $item->quantity,
                 'unit_price' => $item->unit_price,
@@ -41,6 +43,7 @@ class CustomerOrderResource extends JsonResource
                 'tax_rate' => $item->tax_rate,
                 'product_snapshot' => $item->product_snapshot_json,
                 'recipe_snapshot' => $item->recipe_snapshot_json,
+                'market_snapshot' => $item->market_snapshot_json,
                 'material_snapshot' => $item->material_snapshot_json,
                 'allergen_snapshot' => $item->allergen_snapshot_json,
             ])),

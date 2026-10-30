@@ -48,10 +48,10 @@ class Ticket025PointTest extends TestCase
         $this->assertDatabaseCount('point_transactions', 0);
         $this->actingAs($operator)->postJson("/api/sales/{$saleId}/confirm", [], ['Idempotency-Key' => 'ticket025-confirm'])->assertOk();
         $this->actingAs($operator)->postJson("/api/sales/{$saleId}/confirm", [], ['Idempotency-Key' => 'ticket025-confirm'])->assertOk();
-        $this->assertDatabaseHas('point_transactions', ['user_id' => $customer->id, 'type' => PointTransactionType::Earn, 'points' => 20, 'reference_id' => $saleId]);
+        $this->assertDatabaseHas('point_transactions', ['user_id' => $customer->id, 'type' => PointTransactionType::Earn, 'points' => 2, 'reference_id' => $saleId]);
         $this->assertDatabaseCount('point_transactions', 1);
         $this->actingAs($operator)->postJson("/api/sales/{$saleId}/reverse", ['reason' => '返品'], ['Idempotency-Key' => 'ticket025-reverse'])->assertOk();
-        $this->assertDatabaseHas('point_transactions', ['type' => PointTransactionType::Reversal, 'points' => -20, 'reversal_of_point_transaction_id' => PointTransaction::query()->where('reference_id', $saleId)->value('id')]);
+        $this->assertDatabaseHas('point_transactions', ['type' => PointTransactionType::Reversal, 'points' => -2, 'reversal_of_point_transaction_id' => PointTransaction::query()->where('reference_id', $saleId)->value('id')]);
     }
 
     public function test_reward_exchange_spends_points_but_recipe_acquisition_does_not(): void

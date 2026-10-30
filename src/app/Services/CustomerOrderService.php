@@ -9,6 +9,7 @@ use App\Models\CustomerOrder;
 use App\Models\Ingredient;
 use App\Models\PickupSlot;
 use App\Models\Product;
+use App\Models\ProductRecipeOffering;
 use App\Models\RecipeVersion;
 use App\Models\StockMovement;
 use App\Models\Store;
@@ -39,8 +40,6 @@ class CustomerOrderService
                     $requiredByIngredient[$ingredientId] = bcadd($requiredByIngredient[$ingredientId] ?? '0.000', $quantity, 3);
                 }
             }
-            $this->validateStock($requiredByIngredient);
-
             $order = CustomerOrder::query()->create([
                 'order_no' => 'CO-'.now()->format('Ymd').'-'.Str::upper(Str::random(12)),
                 'user_id' => $user->id,
@@ -85,13 +84,25 @@ class CustomerOrderService
 
     private function prepareItem(array $input, User $user, int $index): array
     {
-        $product = Product::query()->findOrFail($input['product_id']);
-        $version = RecipeVersion::query()->with(['recipe', 'items.ingredient'])->findOrFail($input['recipe_version_id']);
+        $offering = null;
+        $listing = null;
+        if (isset($input['offering_id'])) {
+            $offering = ProductRecipeOffering::query()->with(['product', 'listing', 'recipeVersion.recipe', 'recipeVersion.items.ingredient'])->findOrFail($input['offering_id']);
+            if (! $offering->active || $offering->store_id !== (int) request()->input('store_id') || ! app(RecipeMarketService::class)->publicQuery()->whereKey($offering->recipe_market_listing_id)->exists()) {
+                throw ValidationException::withMessages(["items.$index.offering_id" => '指定された提供レシピは現在注文できません。']);
+            }
+            $product = $offering->product;
+            $version = $offering->recipeVersion;
+            $listing = $offering->listing;
+        } else {
+            $product = Product::query()->findOrFail($input['product_id']);
+            $version = RecipeVersion::query()->with(['recipe', 'items.ingredient'])->findOrFail($input['recipe_version_id']);
+        }
         $key = "items.$index.recipe_version_id";
         if (! $product->active) {
             throw ValidationException::withMessages(["items.$index.product_id" => '無効な商品は注文できません。']);
         }
-        if ($version->status !== RecipeVersionStatus::Active || $product->standard_recipe_id !== $version->recipe_id) {
+        if ($version->status !== RecipeVersionStatus::Active || ($offering === null && $product->standard_recipe_id !== $version->recipe_id)) {
             throw ValidationException::withMessages([$key => '商品に対応するACTIVEなレシピ版を指定してください。']);
         }
         if ($version->items->isEmpty() || $version->items->contains(fn ($item) => ! $item->ingredient->active)) {
@@ -115,11 +126,12 @@ class CustomerOrderService
         $cost = $this->round2($cost);
 
         return [
-            'product_id' => $product->id, 'recipe_version_id' => $version->id, 'quantity' => $quantity,
+            'product_recipe_offering_id' => $offering?->id, 'product_id' => $product->id, 'recipe_version_id' => $version->id, 'recipe_market_listing_id' => $listing?->id, 'quantity' => $quantity,
             'unit_price' => $product->selling_price, 'amount' => $amount, 'cost_amount' => $cost,
             'gross_profit' => bcsub($amount, $cost, 2), 'tax_rate' => $product->tax_rate,
             'product_snapshot_json' => ['id' => $product->id, 'code' => $product->product_code, 'name' => $product->name, 'selling_price' => $product->selling_price, 'tax_rate' => $product->tax_rate],
             'recipe_snapshot_json' => ['id' => $version->recipe_id, 'name' => $version->recipe->name, 'version_id' => $version->id, 'version_no' => $version->version_no],
+            'market_snapshot_json' => $listing ? app(RecipeMarketService::class)->snapshotForListing($listing, $user) : null,
             'material_snapshot_json' => $materials, 'allergen_snapshot_json' => [],
             'subtotal' => $subtotal, 'required' => $required,
         ];
@@ -134,6 +146,17 @@ class CustomerOrderService
                 throw ValidationException::withMessages(['items' => '在庫が不足している材料があります。']);
             }
         }
+    }
+
+    public function validateOrderStock(CustomerOrder $order): void
+    {
+        $required = [];
+        foreach ($order->items as $item) {
+            foreach ($item->material_snapshot_json as $material) {
+                $required[$material['ingredient_id']] = bcadd($required[$material['ingredient_id']] ?? '0.000', (string) $material['quantity'], 3);
+            }
+        }
+        $this->validateStock($required);
     }
 
     private function round2(string $value): string

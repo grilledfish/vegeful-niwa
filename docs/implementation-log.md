@@ -1,5 +1,13 @@
 # 実装ログ
 
+## 2026-10-31 — Phase 05 Laravel・在庫管理連携
+
+- D01/D02/D03/D06/D08/D09/D10の承認を受け、`/api/v1/mobile` の端末認証・顧客読取・注文・ポイント・投票APIを追加した。
+- `product_recipe_offerings`で店舗・商品・公開Listing・固定RecipeVersionの対応を管理し、注文明細へoffering、Listing、公開snapshotを固定する追加migrationを作成した。
+- 注文作成時の在庫拒否を廃止し、店舗受付transaction内でsnapshot数量を再集計して不足時はSale・在庫を作成しない。注文由来Saleは受取完了時にのみ購入ポイントを付与する。
+- `recipe_votes`とポイント台帳参照を追加し、Recipe系列ごとの一回制限、投票者消費、対象区分に応じた作者付与を同一transaction・共通user lock順で処理する。
+- D04は未決のため実決済・調理後返金を有効化せず、productionではMock webhook routeを登録しない。
+
 ## 2026-09-03 — Ticket 001: Vue 3 + Vite基盤
 
 - 実装内容: Vueプラグイン、Vueマウント、レスポンシブ基本レイアウト、pages/components/composables/services構成、共通API clientを追加した。

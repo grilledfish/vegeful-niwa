@@ -6,6 +6,7 @@ use App\Enums\AuditAction;
 use App\Enums\SaleStatus;
 use App\Enums\StockMovementType;
 use App\Exceptions\SaleStateException;
+use App\Models\CustomerOrder;
 use App\Models\Ingredient;
 use App\Models\Product;
 use App\Models\RecipeAcquisition;
@@ -134,7 +135,9 @@ class SaleService
             }
             $negativeStockEvents = $this->inventoryService->fulfill($locked, $items, $user);
             $locked->update(['status' => SaleStatus::Confirmed, 'confirmed_at' => now(), 'confirmed_by' => $user->id]);
-            $this->pointService->awardForSale($locked->load('customer'), $items->load('product'));
+            if (! CustomerOrder::query()->where('sale_id', $locked->id)->exists()) {
+                $this->pointService->awardForSale($locked->load('customer'), $items->load('product'));
+            }
             app(AuditLogService::class)->record(AuditAction::Confirm, 'SALE', $locked->id, ['status' => SaleStatus::Draft->value], ['status' => SaleStatus::Confirmed->value, 'items' => $items->map(fn ($item) => $item->only(['product_id', 'quantity', 'unit_price', 'amount']))->all()], ['negative_stock' => $negativeStockEvents], $user);
 
             return $this->load($locked->refresh());

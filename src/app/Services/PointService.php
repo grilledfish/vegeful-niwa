@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\AuditAction;
 use App\Enums\PointTransactionType;
 use App\Exceptions\SaleStateException;
+use App\Models\CustomerOrder;
 use App\Models\PointRule;
 use App\Models\PointTransaction;
 use App\Models\Reward;
@@ -40,12 +41,23 @@ class PointService
             return null;
         }
         $points = $units * $rule->points;
-        $tx = PointTransaction::query()->firstOrCreate(['user_id' => $sale->customer_user_id, 'type' => PointTransactionType::Earn, 'rule_code' => $rule->rule_code, 'reference_type' => 'Sale', 'reference_id' => $sale->id], ['points' => $points, 'description' => "スムージー{$units}杯購入", 'rule_version' => (string) $rule->id, 'metadata' => ['sale_id' => $sale->id, 'eligible_quantity' => number_format($units, 3, '.', ''), 'points_per_unit' => $rule->points, 'awarded_points' => $points]]);
+        $tx = PointTransaction::query()->firstOrCreate(['user_id' => $sale->customer_user_id, 'type' => PointTransactionType::Earn, 'rule_code' => $rule->rule_code, 'reference_type' => 'Sale', 'reference_id' => $sale->id], ['sale_id' => $sale->id, 'points' => $points, 'description' => "スムージー{$units}杯購入", 'rule_version' => (string) $rule->id, 'metadata' => ['sale_id' => $sale->id, 'eligible_quantity' => number_format($units, 3, '.', ''), 'points_per_unit' => $rule->points, 'awarded_points' => $points]]);
         if ($tx->wasRecentlyCreated) {
             app(AuditLogService::class)->record(AuditAction::PointEarn, 'POINT_TRANSACTION', $tx->id, [], ['points' => $points], ['sale_id' => $sale->id], $sale->customer);
         }
 
         return $tx;
+    }
+
+    public function awardForCompletedOrder(CustomerOrder $order, User $actor): ?PointTransaction
+    {
+        $sale = $order->sale()->with(['customer', 'items.product'])->lockForUpdate()->firstOrFail();
+        $transaction = $this->awardForSale($sale, $sale->items);
+        if ($transaction) {
+            app(AuditLogService::class)->record(AuditAction::PointEarn, 'CUSTOMER_ORDER', $order->id, [], ['point_transaction_id' => $transaction->id], ['completed_by' => $actor->id], $actor);
+        }
+
+        return $transaction;
     }
 
     public function reverseSaleEarning(Sale $sale, User $actor): void

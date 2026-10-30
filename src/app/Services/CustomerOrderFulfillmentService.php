@@ -17,7 +17,7 @@ use Illuminate\Validation\ValidationException;
 
 class CustomerOrderFulfillmentService
 {
-    public function __construct(private readonly SaleService $saleService) {}
+    public function __construct(private readonly SaleService $saleService, private readonly CustomerOrderService $orderService, private readonly PointService $pointService) {}
 
     public function accept(CustomerOrder $order, User $user): CustomerOrder
     {
@@ -26,6 +26,7 @@ class CustomerOrderFulfillmentService
             if ($locked->status !== CustomerOrderStatus::Paid || $locked->sale_id !== null) {
                 throw ValidationException::withMessages(['customer_order' => 'PAIDの未受付注文のみ受付できます。']);
             }
+            $this->orderService->validateOrderStock($locked);
 
             $sale = Sale::query()->create([
                 'sold_at' => now(),
@@ -38,14 +39,17 @@ class CustomerOrderFulfillmentService
                 $sale->items()->create([
                     'product_id' => $orderItem->product_id,
                     'recipe_version_id' => $orderItem->recipe_version_id,
+                    'recipe_market_listing_id' => $orderItem->recipe_market_listing_id,
                     'quantity' => $orderItem->quantity,
                     'unit_price' => $orderItem->unit_price,
                     'amount' => $orderItem->amount,
+                    'market_snapshot' => $orderItem->market_snapshot_json,
                     'sort_order' => $index + 1,
                 ]);
             }
+            $locked->update(['sale_id' => $sale->id]);
             $this->saleService->confirmSale($sale, $user);
-            $locked->update(['sale_id' => $sale->id, 'status' => CustomerOrderStatus::Accepted, 'accepted_at' => now(), 'version' => $locked->version + 1]);
+            $locked->update(['status' => CustomerOrderStatus::Accepted, 'accepted_at' => now(), 'version' => $locked->version + 1]);
             app(AuditLogService::class)->record(AuditAction::Confirm, 'CUSTOMER_ORDER', $locked->id, ['status' => CustomerOrderStatus::Paid->value], ['status' => CustomerOrderStatus::Accepted->value, 'sale_id' => $sale->id, 'version' => $locked->version], [], $user);
 
             return $locked->refresh()->load(['store', 'pickupSlot', 'items']);
@@ -75,6 +79,9 @@ class CustomerOrderFulfillmentService
             };
             $before = $locked->status;
             $locked->update(['status' => $target, $timestamp => now(), 'version' => $locked->version + 1]);
+            if ($target === CustomerOrderStatus::Completed && $locked->sale_id) {
+                $this->pointService->awardForCompletedOrder($locked, $user);
+            }
             app(AuditLogService::class)->record(AuditAction::Update, 'CUSTOMER_ORDER', $locked->id, ['status' => $before->value, 'version' => $expectedVersion], ['status' => $target->value, 'version' => $locked->version], [], $user);
 
             return $locked->refresh()->load(['store', 'pickupSlot', 'items']);

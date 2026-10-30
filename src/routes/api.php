@@ -10,6 +10,9 @@ use App\Http\Controllers\Api\InventoryAdjustmentController;
 use App\Http\Controllers\Api\InventoryController;
 use App\Http\Controllers\Api\InventoryCountController;
 use App\Http\Controllers\Api\InventoryDashboardController;
+use App\Http\Controllers\Api\MobileAuthController;
+use App\Http\Controllers\Api\MobileCustomerOrderController;
+use App\Http\Controllers\Api\MobileDataController;
 use App\Http\Controllers\Api\MobileOperationsController;
 use App\Http\Controllers\Api\OrderRecommendationController;
 use App\Http\Controllers\Api\PaymentController;
@@ -20,6 +23,7 @@ use App\Http\Controllers\Api\PointController;
 use App\Http\Controllers\Api\ProcurementDashboardController;
 use App\Http\Controllers\Api\ProductController;
 use App\Http\Controllers\Api\ProductRecipeController;
+use App\Http\Controllers\Api\ProductRecipeOfferingController;
 use App\Http\Controllers\Api\PurchaseAnalysisController;
 use App\Http\Controllers\Api\PurchaseController;
 use App\Http\Controllers\Api\PurchaseFaxDocumentController;
@@ -40,9 +44,36 @@ use App\Http\Controllers\Api\SupplierIngredientOrderSettingController;
 use App\Http\Controllers\Api\WasteController;
 use Illuminate\Support\Facades\Route;
 
-Route::post('payments/webhook/mock', [PaymentController::class, 'webhook']);
+if (! app()->isProduction()) {
+    Route::post('payments/webhook/mock', [PaymentController::class, 'webhook']);
+}
 Route::get('public/recipe-market', [PhaseThreeCommunityController::class, 'index']);
 Route::get('public/recipe-market/{identifier}', [PhaseThreeCommunityController::class, 'show']);
+
+Route::prefix('v1/mobile')->group(function (): void {
+    Route::post('auth/login', [MobileAuthController::class, 'login'])->middleware('throttle:5,1');
+    Route::get('recipe-market', [MobileDataController::class, 'listings']);
+    Route::get('recipe-market/{publicId}', [MobileDataController::class, 'listingByPublicId']);
+    Route::get('rankings', [MobileDataController::class, 'rankings']);
+    Route::middleware(['auth:sanctum', 'abilities:mobile'])->group(function (): void {
+        Route::get('auth/me', [MobileAuthController::class, 'me']);
+        Route::post('auth/logout', [MobileAuthController::class, 'logout']);
+        Route::get('my/listings', [MobileDataController::class, 'myListings']);
+        Route::get('my/acquisitions', [MobileDataController::class, 'acquisitions']);
+        Route::post('recipe-market/{publicId}/acquire', [MobileDataController::class, 'acquire']);
+        Route::post('recipe-market/{publicId}/votes', [MobileDataController::class, 'vote']);
+        Route::get('stores', [MobileDataController::class, 'stores']);
+        Route::get('pickup-slots', [StorePickupController::class, 'mobileSlots']);
+        Route::get('catalog', [MobileDataController::class, 'catalog']);
+        Route::get('orders', [MobileCustomerOrderController::class, 'index']);
+        Route::post('orders', [MobileCustomerOrderController::class, 'store']);
+        Route::get('orders/{customerOrder}', [MobileCustomerOrderController::class, 'show']);
+        Route::post('orders/{customerOrder}/payment-session', [PaymentController::class, 'createSession']);
+        Route::get('orders/{customerOrder}/payment', [PaymentController::class, 'show']);
+        Route::get('points/balance', [MobileDataController::class, 'pointBalance']);
+        Route::get('points/transactions', [MobileDataController::class, 'pointTransactions']);
+    });
+});
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('me/recipe-market/favorites', [PhaseThreeCommunityController::class, 'favorites']);
@@ -77,6 +108,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('customer-orders/{customerOrder}/payment', [PaymentController::class, 'show']);
     Route::get('payment-reconciliation', PaymentReconciliationController::class);
     Route::get('mobile-operations', MobileOperationsController::class);
+    Route::apiResource('product-recipe-offerings', ProductRecipeOfferingController::class)->only(['index', 'store', 'update']);
     Route::post('direct-purchases', [DirectPurchaseController::class, 'store']);
     Route::get('procurement-dashboard', ProcurementDashboardController::class);
     Route::get('dashboard/sales-summary', [DashboardController::class, 'summary']);

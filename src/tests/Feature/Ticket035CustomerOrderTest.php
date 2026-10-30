@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\CustomerOrderStatus;
 use App\Enums\RecipeVersionStatus;
 use App\Enums\StockMovementType;
 use App\Models\CustomerOrder;
@@ -58,7 +59,7 @@ class Ticket035CustomerOrderTest extends TestCase
         $this->assertSame('1296.00', $order->total_amount);
     }
 
-    public function test_capacity_invalid_data_and_insufficient_stock_are_rejected(): void
+    public function test_capacity_and_invalid_data_are_rejected_but_stock_is_checked_at_acceptance(): void
     {
         [$user, $slot, $product, $version, $ingredient] = $this->fixture();
         $slot->update(['reserved_count' => 1]);
@@ -66,9 +67,15 @@ class Ticket035CustomerOrderTest extends TestCase
 
         $slot->update(['reserved_count' => 0]);
         StockMovement::query()->delete();
-        $this->actingAs($user)->postJson('/api/customer-orders', $this->payload($slot, $product, $version), ['Idempotency-Key' => 'no-stock'])->assertUnprocessable()->assertJsonValidationErrors('items');
-        $this->assertDatabaseCount('customer_orders', 0);
+        $response = $this->actingAs($user)->postJson('/api/customer-orders', $this->payload($slot, $product, $version), ['Idempotency-Key' => 'no-stock'])->assertCreated();
+        $order = CustomerOrder::query()->findOrFail($response->json('data.id'));
+        $order->update(['status' => CustomerOrderStatus::Paid]);
+        $owner = $this->user('OWNER');
+        $this->actingAs($owner)->postJson("/api/customer-orders/{$order->id}/accept", [], ['Idempotency-Key' => 'no-stock-accept'])->assertUnprocessable()->assertJsonValidationErrors('items');
+        $this->assertDatabaseCount('sales', 0);
 
+        $order->delete();
+        $slot->update(['reserved_count' => 0]);
         $ingredient->update(['active' => false]);
         $this->actingAs($user)->postJson('/api/customer-orders', $this->payload($slot, $product, $version), ['Idempotency-Key' => 'inactive'])->assertUnprocessable();
     }

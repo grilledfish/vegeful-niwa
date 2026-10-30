@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-#[Fillable(['user_id', 'type', 'points', 'reference_type', 'reference_id', 'description', 'rule_code', 'rule_version', 'metadata', 'reversal_of_point_transaction_id'])] class PointTransaction extends Model
+#[Fillable(['user_id', 'type', 'points', 'reference_type', 'reference_id', 'sale_id', 'recipe_vote_id', 'description', 'rule_code', 'rule_version', 'metadata', 'reversal_of_point_transaction_id'])] class PointTransaction extends Model
 {
     protected function casts(): array
     {
