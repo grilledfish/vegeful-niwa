@@ -62,6 +62,11 @@ class RecipeMarketListing extends Model
         return $this->hasMany(RecipeMarketInteraction::class);
     }
 
+    public function ratingPointStates(): HasMany
+    {
+        return $this->hasMany(RecipeRatingPointState::class);
+    }
+
     public function comments(): HasMany
     {
         return $this->hasMany(RecipeMarketComment::class);

@@ -48,6 +48,7 @@ if (! app()->isProduction()) {
     Route::post('payments/webhook/mock', [PaymentController::class, 'webhook']);
 }
 Route::get('public/recipe-market', [PhaseThreeCommunityController::class, 'index']);
+Route::get('recipe-market/rankings', [PhaseThreeCommunityController::class, 'rankings']);
 Route::get('public/recipe-market/{identifier}', [PhaseThreeCommunityController::class, 'show']);
 
 Route::prefix('v1/mobile')->group(function (): void {
@@ -77,8 +78,12 @@ Route::prefix('v1/mobile')->group(function (): void {
 
 Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('me/recipe-market/favorites', [PhaseThreeCommunityController::class, 'favorites']);
+    Route::get('my/recipe-recommendations', [PhaseThreeCommunityController::class, 'recommendations']);
+    Route::put('recipe-market/by-public/{identifier}/rating', [PhaseThreeCommunityController::class, 'ratePublic']);
+    Route::delete('recipe-market/by-public/{identifier}/rating', [PhaseThreeCommunityController::class, 'cancelPublic']);
     Route::put('recipe-market/{listing}/favorite', [PhaseThreeCommunityController::class, 'favorite']);
     Route::put('recipe-market/{listing}/rating', [PhaseThreeCommunityController::class, 'rate']);
+    Route::delete('recipe-market/{listing}/rating', [PhaseThreeCommunityController::class, 'cancelRating']);
     Route::post('recipe-market/{listing}/comments', [PhaseThreeCommunityController::class, 'comment']);
     Route::put('recipe-market/comments/{comment}', [PhaseThreeCommunityController::class, 'updateComment']);
     Route::delete('recipe-market/comments/{comment}', [PhaseThreeCommunityController::class, 'hideComment']);

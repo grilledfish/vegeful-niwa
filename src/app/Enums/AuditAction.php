@@ -43,4 +43,6 @@ enum AuditAction: string
     case MarketImageDelete = 'MARKET_IMAGE_DELETE';
     case MarketImageReject = 'MARKET_IMAGE_REJECT';
     case MarketSnapshot = 'MARKET_SNAPSHOT';
+    case StarRatingSave = 'STAR_RATING_SAVE';
+    case StarRatingCancel = 'STAR_RATING_CANCEL';
 }

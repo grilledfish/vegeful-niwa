@@ -2,10 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PointTransactionType;
 use App\Enums\RecipeType;
 use App\Enums\RecipeVersionStatus;
 use App\Models\DailyProductDemand;
 use App\Models\DemandForecastRule;
+use App\Models\PointTransaction;
 use App\Models\Product;
 use App\Models\Recipe;
 use App\Models\RecipeMarketListing;
@@ -32,15 +34,16 @@ class Ticket040To048PhaseThreeTest extends TestCase
     {
         $owner = $this->user('USER');
         $visitor = $this->user('USER');
+        PointTransaction::query()->create(['user_id' => $visitor->id, 'type' => PointTransactionType::Earn, 'points' => 1, 'reference_type' => 'TestGrant', 'reference_id' => $visitor->id, 'description' => 'test', 'rule_code' => 'TEST_GRANT']);
         $recipe = Recipe::query()->create(['name' => '青菜スープ', 'type' => RecipeType::My, 'owner_user_id' => $owner->id, 'created_by' => $owner->id]);
         $version = RecipeVersion::query()->create(['recipe_id' => $recipe->id, 'version_no' => 1, 'status' => RecipeVersionStatus::Active, 'created_by' => $owner->id]);
         $listing = RecipeMarketListing::query()->create(['recipe_id' => $recipe->id, 'recipe_version_id' => $version->id, 'owner_user_id' => $owner->id, 'title' => '青菜スープ', 'public_identifier' => Str::uuid(), 'tags' => ['野菜'], 'status' => 'PUBLIC', 'legacy_public' => true, 'published_at' => now()]);
 
         $this->getJson('/api/public/recipe-market?keyword=青菜')->assertOk()->assertJsonPath('data.0.public_identifier', (string) $listing->public_identifier);
-        $this->actingAs($visitor)->putJson("/api/recipe-market/{$listing->id}/rating", ['rating' => 5])->assertOk();
+        $this->actingAs($visitor)->putJson("/api/recipe-market/{$listing->id}/rating", ['rating' => 5], ['Idempotency-Key' => 'phase-three-rating'])->assertOk();
         $this->actingAs($visitor)->putJson("/api/recipe-market/{$listing->id}/favorite", ['favorite' => true])->assertOk();
         $this->actingAs($visitor)->postJson("/api/recipe-market/{$listing->id}/comments", ['body' => '作りやすいです'])->assertCreated();
-        $this->actingAs($owner)->putJson("/api/recipe-market/{$listing->id}/rating", ['rating' => 5])->assertUnprocessable();
+        $this->actingAs($owner)->putJson("/api/recipe-market/{$listing->id}/rating", ['rating' => 5], ['Idempotency-Key' => 'phase-three-owner-rating'])->assertUnprocessable();
     }
 
     public function test_factor_forecast_fallback_and_actual_evaluation_are_versioned(): void

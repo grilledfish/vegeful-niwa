@@ -19,7 +19,12 @@ class PointService
 {
     public function balance(User $user): int
     {
-        return (int) PointTransaction::query()->where('user_id', $user->id)->sum('points');
+        $baseline = DB::table('point_balance_baselines')->where('user_id', $user->id)->first();
+        if (! $baseline) {
+            return (int) PointTransaction::query()->where('user_id', $user->id)->sum('points');
+        }
+
+        return (int) $baseline->points + (int) PointTransaction::query()->where('user_id', $user->id)->where('created_at', '>', $baseline->cutover_at)->sum('points');
     }
 
     public function awardForSale(Sale $sale, $items): ?PointTransaction

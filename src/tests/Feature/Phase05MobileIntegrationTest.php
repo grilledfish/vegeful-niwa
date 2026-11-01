@@ -24,6 +24,7 @@ use App\Models\User;
 use Database\Seeders\PointRewardSeeder;
 use Database\Seeders\RolesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -76,16 +77,16 @@ class Phase05MobileIntegrationTest extends TestCase
         $this->assertSame(1, PointTransaction::query()->sum('points'));
     }
 
-    public function test_vote_spends_once_and_recipe_series_unique_survives_republication(): void
+    public function test_legacy_vote_is_retired_without_side_effects(): void
     {
         [$voter, , , , , $listing] = $this->fixture();
         PointTransaction::query()->create(['user_id' => $voter->id, 'type' => 'BONUS', 'points' => 3, 'description' => 'test']);
         $token = $voter->createToken('test', ['mobile'], now()->addDays(30))->plainTextToken;
         $headers = ['Idempotency-Key' => 'vote-one'];
-        $this->withToken($token)->postJson("/api/v1/mobile/recipe-market/{$listing->public_identifier}/votes", [], $headers)->assertCreated();
-        $this->withToken($token)->postJson("/api/v1/mobile/recipe-market/{$listing->public_identifier}/votes", [], $headers)->assertCreated()->assertHeader('Idempotency-Replayed', 'true');
-        $this->assertDatabaseCount('recipe_votes', 1);
-        $this->assertSame(2, PointTransaction::query()->where('user_id', $voter->id)->sum('points'));
+        $this->withToken($token)->postJson("/api/v1/mobile/recipe-market/{$listing->public_identifier}/votes", [], $headers)->assertGone()->assertJsonPath('code', 'LEGACY_VOTING_RETIRED');
+        $this->withToken($token)->postJson("/api/v1/mobile/recipe-market/{$listing->public_identifier}/votes", [], $headers)->assertGone()->assertJsonPath('code', 'LEGACY_VOTING_RETIRED');
+        $this->assertFalse(Schema::hasTable('recipe_votes'));
+        $this->assertSame(3, PointTransaction::query()->where('user_id', $voter->id)->sum('points'));
     }
 
     private function fixture(): array

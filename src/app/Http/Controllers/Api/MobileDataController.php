@@ -8,17 +8,16 @@ use App\Models\PointTransaction;
 use App\Models\ProductRecipeOffering;
 use App\Models\RecipeAcquisition;
 use App\Models\RecipeMarketListing;
-use App\Models\RecipeVote;
 use App\Models\Store;
 use App\Services\PointService;
 use App\Services\RecipeMarketService;
-use App\Services\RecipeVoteService;
+use App\Services\RecipeRecommendationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class MobileDataController extends Controller
 {
-    public function __construct(private readonly RecipeMarketService $market, private readonly RecipeVoteService $votes) {}
+    public function __construct(private readonly RecipeMarketService $market) {}
 
     public function listings(): JsonResponse
     {
@@ -82,17 +81,14 @@ class MobileDataController extends Controller
 
     public function vote(Request $request, string $publicId)
     {
-        $listing = $this->market->publicQuery()->where('public_identifier', $publicId)->firstOrFail();
-
-        return $this->idempotent($request, IdempotencyOperation::MobileRecipeVote, 'RECIPE_MARKET_LISTING', $listing->id, fn () => response()->json(['data' => $this->votes->vote($listing, $request->user())], 201));
+        return response()->json(['code' => 'LEGACY_VOTING_RETIRED', 'message' => '旧投票は終了しました。星評価をご利用ください。'], 410);
     }
 
     public function rankings(): JsonResponse
     {
-        $from = now('Asia/Tokyo')->month <= 6 ? now('Asia/Tokyo')->startOfYear() : now('Asia/Tokyo')->month(7)->startOfMonth();
-        $counts = RecipeVote::query()->selectRaw('vote_subject_id, COUNT(*) AS votes')->where('status', 'VALID')->where('voted_at', '>=', $from->utc())->groupBy('vote_subject_id')->orderByDesc('votes')->orderBy('vote_subject_id')->limit(50)->get();
+        $now = now('Asia/Tokyo');
 
-        return response()->json(['data' => $counts->values()->map(fn ($row, $index) => ['rank' => $index + 1, 'vote_subject_id' => (string) $row->vote_subject_id, 'votes' => (int) $row->votes]), 'period' => ['from' => $from->toDateString(), 'timezone' => 'Asia/Tokyo']]);
+        return response()->json(app(RecipeRecommendationService::class)->rankings('half_year', (int) $now->year, $now->month <= 6 ? 1 : 2));
     }
 
     private function listing(RecipeMarketListing $listing, bool $detail = false): array

@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\IdempotencyOperation;
 use App\Http\Controllers\Controller;
 use App\Models\RecipeMarketComment;
 use App\Models\RecipeMarketListing;
+use App\Services\IdempotencyService;
 use App\Services\PhaseThreeCommunityService;
+use App\Services\RecipeRecommendationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class PhaseThreeCommunityController extends Controller
 {
-    public function __construct(private readonly PhaseThreeCommunityService $service) {}
+    public function __construct(private readonly PhaseThreeCommunityService $service, private readonly IdempotencyService $idempotency, private readonly RecipeRecommendationService $recommendations) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -41,7 +44,34 @@ class PhaseThreeCommunityController extends Controller
     {
         $data = $request->validate(['rating' => ['required', 'integer', 'between:1,5']]);
 
-        return response()->json($this->service->rate($listing, $request->user(), $data['rating']));
+        return $this->idempotency->execute($request, IdempotencyOperation::StarRatingSave, 'RECIPE_MARKET_LISTING', $listing->id, fn () => response()->json($this->service->rate($listing, $request->user(), $data['rating'], (string) $request->header('Idempotency-Key'))));
+    }
+
+    public function cancelRating(Request $request, RecipeMarketListing $listing): JsonResponse
+    {
+        return $this->idempotency->execute($request, IdempotencyOperation::StarRatingCancel, 'RECIPE_MARKET_LISTING', $listing->id, fn () => response()->json($this->service->cancelRating($listing, $request->user(), (string) $request->header('Idempotency-Key'))));
+    }
+
+    public function ratePublic(Request $request, string $identifier): JsonResponse
+    {
+        return $this->rate($request, RecipeMarketListing::query()->where('public_identifier', $identifier)->firstOrFail());
+    }
+
+    public function cancelPublic(Request $request, string $identifier): JsonResponse
+    {
+        return $this->cancelRating($request, RecipeMarketListing::query()->where('public_identifier', $identifier)->firstOrFail());
+    }
+
+    public function rankings(Request $request): JsonResponse
+    {
+        $data = $request->validate(['period' => ['nullable', 'in:all_time,half_year'], 'year' => ['nullable', 'integer', 'between:2020,2100'], 'half' => ['nullable', 'integer', 'in:1,2']]);
+
+        return response()->json($this->recommendations->rankings($data['period'] ?? 'all_time', $data['year'] ?? null, $data['half'] ?? null));
+    }
+
+    public function recommendations(Request $request): JsonResponse
+    {
+        return response()->json($this->recommendations->recommendations($request->user()));
     }
 
     public function comment(Request $request, RecipeMarketListing $listing): JsonResponse
