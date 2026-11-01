@@ -3,6 +3,7 @@ import '../domain/market_repository.dart';
 
 class DemoMarketRepository implements MarketRepository {
   final List<String> _acquiredIds = [];
+  final Set<String> _creditDebitedIds = {};
   final Map<String, RecipeListing> _forkedRecipes = {};
   final Map<String, int> _ratings = {};
   final Set<String> _ratingConsumedIds = {};
@@ -69,7 +70,7 @@ class DemoMarketRepository implements MarketRepository {
     return _listings
         .map(
           (item) => item.copyWith(
-            isAcquired: _acquiredIds.contains(item.publicId),
+            isAcquired: _creditDebitedIds.contains(item.publicId),
             myRating: _ratings[item.publicId],
             ratingCount:
                 item.ratingCount +
@@ -105,6 +106,7 @@ class DemoMarketRepository implements MarketRepository {
       throw StateError('forkに必要なポイントが不足しています。');
     }
     _pointBalance -= listing.forkCost;
+    _creditDebitedIds.add(publicId);
     await _saveFork(publicId);
   }
 
@@ -117,8 +119,8 @@ class DemoMarketRepository implements MarketRepository {
     if (rating < 1 || rating > 5) {
       throw RangeError.range(rating, 1, 5, 'rating');
     }
-    if (!_acquiredIds.contains(publicId)) {
-      throw StateError('レシピを購入・取得した後に評価できます。');
+    if (!_creditDebitedIds.contains(publicId)) {
+      throw StateError('forkのクレジット引き落としが確認された後に評価できます。');
     }
     if (_completedRatingKeys.contains(idempotencyKey)) {
       return fetchListing(publicId);

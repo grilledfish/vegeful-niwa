@@ -11,6 +11,7 @@ use App\Models\RecipeMarketListing;
 use App\Models\RecipeMarketReport;
 use App\Services\RecipeMarketImageService;
 use App\Services\RecipeMarketService;
+use App\Services\RecipePurchaseVerificationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -18,7 +19,11 @@ use Illuminate\Support\Facades\URL;
 
 class RecipeMarketController extends Controller
 {
-    public function __construct(private readonly RecipeMarketService $service, private readonly RecipeMarketImageService $images) {}
+    public function __construct(
+        private readonly RecipeMarketService $service,
+        private readonly RecipeMarketImageService $images,
+        private readonly RecipePurchaseVerificationService $purchases,
+    ) {}
 
     public function index(Request $request)
     {
@@ -307,7 +312,7 @@ class RecipeMarketController extends Controller
             'recipe_version' => $listing->recipeVersion ? ['id' => $listing->recipeVersion->id, 'version_no' => $listing->recipeVersion->version_no, 'items' => $listing->recipeVersion->items->map(fn ($item) => ['ingredient_id' => $item->ingredient_id, 'ingredient_name' => $item->ingredient?->name, 'quantity' => $item->quantity, 'unit' => $item->unit ?? null])->values()] : null,
             'owner' => $listing->owner ? ['display_name' => $listing->owner->marketProfile?->display_name ?? $listing->owner->display_name, 'bio' => $listing->owner->marketProfile?->bio, 'icon_identifier' => $listing->owner->marketProfile?->icon_identifier, 'listing_count' => RecipeMarketListing::query()->where('owner_user_id', $listing->owner->id)->where('status', 'PUBLIC')->count()] : null,
             'tags' => $listing->relationLoaded('tags') ? $listing->tags->pluck('tag')->values() : [],
-            'is_acquired' => $viewerId !== null && DB::table('recipe_acquisitions')->where('user_id', $viewerId)->where('recipe_market_listing_id', $listing->id)->exists(),
+            'is_acquired' => $this->purchases->hasConfirmedCreditDebit($listing, $viewerId),
             'rating' => ['average' => $average, 'count' => $count, 'distribution' => $distribution],
             'comments' => $listing->relationLoaded('comments') ? $listing->comments->map(fn ($comment) => ['id' => $comment->id, 'body' => $comment->body, 'author' => $comment->user?->marketProfile?->display_name ?? $comment->user?->display_name, 'created_at' => $comment->created_at, 'updated_at' => $comment->updated_at])->values() : [],
             'images' => $listing->relationLoaded('images') ? $listing->images->map(fn (RecipeMarketImage $image) => ['public_identifier' => $image->public_identifier, 'is_primary' => $image->is_primary, 'sort_order' => $image->sort_order, 'url' => URL::temporarySignedRoute('recipe-market.image.file', now()->addMinutes(5), ['image' => $image->id, 'variant' => 'display']), 'thumbnail_url' => URL::temporarySignedRoute('recipe-market.image.file', now()->addMinutes(5), ['image' => $image->id, 'variant' => 'thumbnail'])])->values() : [],

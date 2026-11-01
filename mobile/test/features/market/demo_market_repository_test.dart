@@ -16,6 +16,10 @@ void main() {
     final acquired = await repository.fetchAcquisitions();
     expect(acquired, hasLength(1));
     expect(acquired.single.isAcquired, isTrue);
+    expect(
+      (await repository.fetchListing('recipe-tomato-001')).isAcquired,
+      isFalse,
+    );
   });
 
   test('公開レシピには材料が含まれる', () async {
@@ -118,8 +122,12 @@ void main() {
     expect(await repository.fetchPointBalance(), before - 1);
   });
 
-  test('未購入のレシピは評価できない', () async {
+  test('取得済みでもクレジット引き落とし前は評価できない', () async {
     final repository = DemoMarketRepository();
+    await repository.acquire(
+      'recipe-tomato-001',
+      idempotencyKey: 'acquire-without-credit-debit',
+    );
 
     expect(
       () => repository.rateRecipe(

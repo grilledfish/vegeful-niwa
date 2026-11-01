@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Enums\PointTransactionType;
 use App\Enums\RecipeType;
 use App\Enums\RecipeVersionStatus;
+use App\Models\PointTransaction;
 use App\Models\Recipe;
 use App\Models\RecipeMarketListing;
 use App\Models\RecipeMarketReaction;
@@ -24,7 +26,8 @@ class Ticket042RecipeMarketReactionTest extends TestCase
         $first = User::factory()->create();
         $second = User::factory()->create();
         $snapshot = $this->actingAs($first)->postJson("/api/recipe-market/{$listing->id}/acquire")->assertOk()->json('data.market_snapshot');
-        $this->actingAs($second)->postJson("/api/recipe-market/{$listing->id}/acquire")->assertOk();
+        $this->purchase($listing, $first);
+        $this->purchase($listing, $second);
 
         $favoriteKey = (string) Str::uuid();
         $this->actingAs($first)->putJson("/api/recipe-market/{$listing->id}/favorite", ['enabled' => true], ['Idempotency-Key' => $favoriteKey])->assertOk();
@@ -44,7 +47,7 @@ class Ticket042RecipeMarketReactionTest extends TestCase
         $this->assertSame($snapshot, $first->recipeAcquisitions()->firstOrFail()->market_snapshot);
     }
 
-    public function test_rating_requires_acquisition_but_favorite_does_not(): void
+    public function test_rating_requires_confirmed_fork_credit_debit_but_favorite_does_not(): void
     {
         $listing = $this->listing();
         $user = User::factory()->create();
@@ -56,6 +59,12 @@ class Ticket042RecipeMarketReactionTest extends TestCase
         $this->assertDatabaseMissing('recipe_market_reactions', ['recipe_market_listing_id' => $listing->id, 'user_id' => $user->id, 'rating_status' => 'ACTIVE']);
 
         $this->actingAs($user)->postJson("/api/recipe-market/{$listing->id}/acquire")->assertOk();
+        $this->actingAs($user)->putJson("/api/recipe-market/{$listing->id}/rating", ['rating' => 4], ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('rating');
+        $this->actingAs($user)->getJson("/api/recipe-market/{$listing->public_identifier}")->assertJsonPath('data.is_acquired', false);
+
+        $this->purchase($listing, $user);
         $this->actingAs($user)->putJson("/api/recipe-market/{$listing->id}/rating", ['rating' => 4], ['Idempotency-Key' => (string) Str::uuid()])->assertOk();
         $this->actingAs($user)->getJson("/api/recipe-market/{$listing->public_identifier}")->assertJsonPath('data.is_acquired', true);
     }
@@ -98,5 +107,19 @@ class Ticket042RecipeMarketReactionTest extends TestCase
         $listing->reviews()->create(['recipe_version_id' => $version->id, 'applicant_user_id' => $owner->id, 'status' => 'APPROVED', 'submission_no' => 1, 'submitted_at' => now(), 'reviewed_at' => now()]);
 
         return $listing->fresh(['owner']);
+    }
+
+    private function purchase(RecipeMarketListing $listing, User $user): void
+    {
+        PointTransaction::query()->create([
+            'user_id' => $user->id,
+            'type' => PointTransactionType::Bonus,
+            'points' => 5,
+            'description' => '評価テスト用クレジット',
+        ]);
+        $this->actingAs($user)
+            ->postJson("/api/recipe-market/{$listing->id}/forks", [], ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertCreated()
+            ->assertJsonPath('data.points_spent', 5);
     }
 }

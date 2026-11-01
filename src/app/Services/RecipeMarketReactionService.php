@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\AuditAction;
-use App\Models\RecipeAcquisition;
 use App\Models\RecipeMarketListing;
 use App\Models\RecipeMarketReaction;
 use App\Models\User;
@@ -13,7 +12,11 @@ use Illuminate\Validation\ValidationException;
 
 class RecipeMarketReactionService
 {
-    public function __construct(private readonly RecipeMarketService $market, private readonly AuditLogService $audit) {}
+    public function __construct(
+        private readonly RecipeMarketService $market,
+        private readonly AuditLogService $audit,
+        private readonly RecipePurchaseVerificationService $purchases,
+    ) {}
 
     public function favorite(RecipeMarketListing $listing, bool $enabled, User $actor): RecipeMarketReaction
     {
@@ -34,7 +37,7 @@ class RecipeMarketReactionService
     {
         return DB::transaction(function () use ($listing, $rating, $actor): RecipeMarketReaction {
             $listing = $this->assertUsable($listing, $actor);
-            $this->assertAcquired($listing, $actor);
+            $this->assertPurchased($listing, $actor);
             $reaction = $this->lockedReaction($listing, $actor);
             $before = $reaction->only(['rating', 'rating_status']);
             $reaction->update(['rating' => $rating, 'rating_status' => 'ACTIVE', 'rated_at' => now(), 'rating_cancelled_at' => null, 'moderation_reason' => null, 'moderated_by' => null, 'moderated_at' => null]);
@@ -100,13 +103,10 @@ class RecipeMarketReactionService
         return RecipeMarketListing::query()->lockForUpdate()->findOrFail($listing->id);
     }
 
-    private function assertAcquired(RecipeMarketListing $listing, User $actor): void
+    private function assertPurchased(RecipeMarketListing $listing, User $actor): void
     {
-        if (! RecipeAcquisition::query()
-            ->where('user_id', $actor->id)
-            ->where('recipe_market_listing_id', $listing->id)
-            ->exists()) {
-            throw ValidationException::withMessages(['rating' => 'レシピを購入・取得した後に評価できます。']);
+        if (! $this->purchases->hasConfirmedCreditDebit($listing, $actor)) {
+            throw ValidationException::withMessages(['rating' => 'forkのクレジット引き落としが確認された後に評価できます。']);
         }
     }
 
