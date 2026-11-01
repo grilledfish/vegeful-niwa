@@ -34,7 +34,7 @@ class PointsScreen extends ConsumerWidget {
                 error: (_, __) => const Text('取得できませんでした',
                     style: TextStyle(color: Colors.white))),
             const SizedBox(height: 10),
-            const Text('forkは5pt消費・元作者へ5pt付与、手動投票は1ptです',
+            const Text('forkは5pt消費・元作者へ5pt付与。星評価は初回のみ1pt使用します',
                 style: TextStyle(color: Color(0xFFD9EEE2))),
           ]),
         ),

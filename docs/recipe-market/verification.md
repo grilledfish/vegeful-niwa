@@ -15,6 +15,12 @@
 | Flutter format/analyze/test | Flutter 3.35.4コンテナで`dart format lib test && flutter analyze && flutter test` | format成功、analyze 0 issues、全14 tests成功（fork先編集・公開元不変を含む） |
 | fork編集Widget回帰 | 全3サンプルでレシピ名と最下部材料名を編集して保存 | 3 tests成功。保存ボタンをスクロール領域へ移し、iOSキーボード表示時も下部入力欄へ到達可能 |
 | iPhone Simulator | iPhone 18 Pro / iOS 27.0でforkから「取得済み」→「レシピを編集」を操作 | fork済みカード、編集導線、名称・説明・4材料、追加・削除・保存操作を表示できることを確認 |
+| マーケットプロフィールAPI | `php artisan test --filter=RecipeMarketProfileTest` | 2 tests / 14 assertions成功。未登録、DB登録、本人取得、非公開項目除外、必須検証を確認 |
+| Laravel全回帰 | `docker compose exec app php artisan test` | 333 tests / 1850 assertions成功 |
+| FlutterプロフィールRepository | `flutter test` | 追加2 tests成功。全体では既存fork編集Widget testがFlutter SDKのshader互換エラーで1件失敗（ロジック失敗ではない） |
+| Flutter静的解析 | `flutter analyze` | 0 issues |
+| アカウント情報API | `php artisan test --filter=AccountProfileTest` | 3 tests / 16 assertions成功。登録・更新、入力検証、認証境界を確認 |
+| プロフィールRepository | 対象Flutter test 2ファイル | 4 tests成功。非公開アカウント情報と公開マーケットプロフィールの保存を確認 |
 
 ## 受入対応
 

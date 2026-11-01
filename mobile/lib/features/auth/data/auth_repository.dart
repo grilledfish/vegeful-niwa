@@ -8,7 +8,7 @@ import '../domain/app_user.dart';
 
 abstract interface class AuthRepository {
   Future<AppUser?> restore();
-  Future<AppUser> login({required String email, required String password});
+  Future<AppUser> login({required String loginId, required String password});
   Future<void> logout();
 }
 
@@ -26,13 +26,13 @@ class DemoAuthRepository implements AuthRepository {
 
   @override
   Future<AppUser> login(
-      {required String email, required String password}) async {
+      {required String loginId, required String password}) async {
     await Future<void>.delayed(const Duration(milliseconds: 500));
-    if (!email.contains('@') || password.length < 8) {
-      throw const FormatException('メールアドレスまたはパスワードを確認してください。');
+    if (loginId.trim().isEmpty || password.length < 8) {
+      throw const FormatException('ログインIDまたはパスワードを確認してください。');
     }
     _signedIn = true;
-    return AppUser(id: 'demo-user', name: 'にわ みどり', email: email.trim());
+    return AppUser(id: 'demo-user', name: 'にわ みどり', email: loginId.trim());
   }
 
   @override
@@ -61,20 +61,21 @@ class ApiAuthRepository implements AuthRepository {
 
   @override
   Future<AppUser> login(
-      {required String email, required String password}) async {
+      {required String loginId, required String password}) async {
     try {
       final response = await _client.dio.post<Map<String, dynamic>>(
         '/auth/login',
-        data: {'email': email, 'password': password},
+        data: {
+          'login_id': loginId,
+          'password': password,
+          'device_name': 'vegeful-mobile',
+        },
       );
       final data = _data(response.data);
-      final tokenData = data['tokens'] is Map<String, dynamic>
-          ? data['tokens'] as Map<String, dynamic>
-          : data;
       await _tokenStore.write(
         AuthTokens(
-          accessToken: tokenData['access_token'].toString(),
-          refreshToken: tokenData['refresh_token'].toString(),
+          accessToken: data['access_token'].toString(),
+          expiresAt: DateTime.parse(data['expires_at'].toString()).toUtc(),
         ),
       );
       final user = data['user'];

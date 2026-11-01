@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\AuditAction;
+use App\Models\RecipeAcquisition;
 use App\Models\RecipeMarketListing;
 use App\Models\RecipeMarketReaction;
 use App\Models\User;
@@ -33,6 +34,7 @@ class RecipeMarketReactionService
     {
         return DB::transaction(function () use ($listing, $rating, $actor): RecipeMarketReaction {
             $listing = $this->assertUsable($listing, $actor);
+            $this->assertAcquired($listing, $actor);
             $reaction = $this->lockedReaction($listing, $actor);
             $before = $reaction->only(['rating', 'rating_status']);
             $reaction->update(['rating' => $rating, 'rating_status' => 'ACTIVE', 'rated_at' => now(), 'rating_cancelled_at' => null, 'moderation_reason' => null, 'moderated_by' => null, 'moderated_at' => null]);
@@ -45,8 +47,18 @@ class RecipeMarketReactionService
     public function cancelRating(RecipeMarketListing $listing, User $actor): RecipeMarketReaction
     {
         return DB::transaction(function () use ($listing, $actor): RecipeMarketReaction {
-            $listing = $this->assertUsable($listing, $actor);
-            $reaction = $this->lockedReaction($listing, $actor);
+            if ($actor->status->value !== 'ACTIVE' || $listing->owner_user_id === $actor->id) {
+                throw ValidationException::withMessages(['listing' => 'この評価は取り消せません。']);
+            }
+            $listing = RecipeMarketListing::query()->lockForUpdate()->findOrFail($listing->id);
+            $reaction = RecipeMarketReaction::query()
+                ->where('recipe_market_listing_id', $listing->id)
+                ->where('user_id', $actor->id)
+                ->lockForUpdate()
+                ->first();
+            if (! $reaction) {
+                throw ValidationException::withMessages(['rating' => '取り消す評価がありません。']);
+            }
             if ($reaction->rating_status !== 'ACTIVE') {
                 return $reaction;
             }
@@ -86,6 +98,16 @@ class RecipeMarketReactionService
         }
 
         return RecipeMarketListing::query()->lockForUpdate()->findOrFail($listing->id);
+    }
+
+    private function assertAcquired(RecipeMarketListing $listing, User $actor): void
+    {
+        if (! RecipeAcquisition::query()
+            ->where('user_id', $actor->id)
+            ->where('recipe_market_listing_id', $listing->id)
+            ->exists()) {
+            throw ValidationException::withMessages(['rating' => 'レシピを購入・取得した後に評価できます。']);
+        }
     }
 
     private function lockedReaction(RecipeMarketListing $listing, User $actor): RecipeMarketReaction

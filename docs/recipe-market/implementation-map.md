@@ -31,6 +31,14 @@
 
 詳細な実行順序と受入条件は[`fork-edit-execution-plan.md`](fork-edit-execution-plan.md)を参照する。
 
+## Flutterマーケットプロフィール
+
+DB、本人用取得・更新API、Flutterの登録・編集画面を実装済み。表示名と紹介文は`recipe_market_profiles`へ保存され、マイページへ再表示される。詳細設計と画像登録などの残作業は[`flutter-market-profile-screen-design.md`](flutter-market-profile-screen-design.md)を正本とする。
+
+## Flutterアカウント情報
+
+メールアドレス、氏名、生年月日、性別、住所を非公開情報として登録・更新するDB、本人用API、Flutter画面を実装済み。公開マーケットプロフィールとは分離する。詳細は[`flutter-account-profile-design.md`](flutter-account-profile-design.md)を正本とする。
+
 ## 旧10pt制度との差分
 
 既存の`SMOOTHIE_PURCHASE`購入ポイントは維持する。fork処理は取得者-5／直接元作者+5、無料forkは0/0。再購入票はポイント台帳を一切更新しない。

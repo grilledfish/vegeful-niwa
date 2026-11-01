@@ -5,7 +5,17 @@ abstract interface class MarketRepository {
   Future<RecipeListing> fetchListing(String publicId);
   Future<void> acquire(String publicId, {required String idempotencyKey});
   Future<void> forkRecipe(String publicId, {required String idempotencyKey});
-  Future<void> manualVote(String publicId, {required String idempotencyKey});
+  Future<RecipeListing> rateRecipe(
+    String publicId,
+    int rating, {
+    required String idempotencyKey,
+  });
+  Future<RecipeListing> cancelRating(
+    String publicId, {
+    required String idempotencyKey,
+  });
+  Future<List<RecipeRanking>> fetchRankings();
+  Future<List<RecipeRecommendation>> fetchRecommendations();
   Future<List<RecipeListing>> fetchAcquisitions();
   Future<RecipeListing> fetchForkedRecipe(String publicId);
   Future<void> updateForkedRecipe(

@@ -18,9 +18,13 @@ class RecipeListing {
     required this.publishedAt,
     this.forkCost = 5,
     this.authorIncentive = 5,
-    this.voteCount = 0,
-    this.hasManualVoted = false,
+    this.averageRating,
+    this.ratingCount = 0,
+    this.myRating,
+    this.ratingDistribution = const {1: 0, 2: 0, 3: 0, 4: 0, 5: 0},
+    this.consumptionRequired = true,
     this.isAcquired = false,
+    this.apiStatus = 'PUBLIC',
   });
 
   final String publicId;
@@ -33,17 +37,25 @@ class RecipeListing {
   final DateTime publishedAt;
   final int forkCost;
   final int authorIncentive;
-  final int voteCount;
-  final bool hasManualVoted;
+  final String? averageRating;
+  final int ratingCount;
+  final int? myRating;
+  final Map<int, int> ratingDistribution;
+  final bool consumptionRequired;
   final bool isAcquired;
+  final String apiStatus;
 
   RecipeListing copyWith({
     String? title,
     String? description,
     List<IngredientItem>? ingredients,
     bool? isAcquired,
-    int? voteCount,
-    bool? hasManualVoted,
+    String? averageRating,
+    int? ratingCount,
+    int? myRating,
+    bool clearMyRating = false,
+    Map<int, int>? ratingDistribution,
+    bool? consumptionRequired,
   }) =>
       RecipeListing(
         publicId: publicId,
@@ -56,10 +68,26 @@ class RecipeListing {
         publishedAt: publishedAt,
         forkCost: forkCost,
         authorIncentive: authorIncentive,
-        voteCount: voteCount ?? this.voteCount,
-        hasManualVoted: hasManualVoted ?? this.hasManualVoted,
+        averageRating: averageRating ?? this.averageRating,
+        ratingCount: ratingCount ?? this.ratingCount,
+        myRating: clearMyRating ? null : myRating ?? this.myRating,
+        ratingDistribution: ratingDistribution ?? this.ratingDistribution,
+        consumptionRequired: consumptionRequired ?? this.consumptionRequired,
         isAcquired: isAcquired ?? this.isAcquired,
+        apiStatus: apiStatus,
       );
+}
+
+class RecipeRanking {
+  const RecipeRanking({required this.rank, required this.listing});
+  final int rank;
+  final RecipeListing listing;
+}
+
+class RecipeRecommendation {
+  const RecipeRecommendation({required this.listing, required this.reason});
+  final RecipeListing listing;
+  final String reason;
 }
 
 enum ListingStatus {

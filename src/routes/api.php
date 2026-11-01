@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AccountProfileController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\CustomerOrderController;
 use App\Http\Controllers\Api\DailyOperationsController;
@@ -52,6 +53,8 @@ Route::get('recipe-market/images/{image}/file/{variant}', [RecipeMarketControlle
 Route::get('recipe-market/link/{token}', [RecipeMarketController::class, 'showByToken']);
 
 Route::middleware('auth:sanctum')->group(function (): void {
+    Route::get('me/account-profile', [AccountProfileController::class, 'show']);
+    Route::put('me/account-profile', [AccountProfileController::class, 'update']);
     Route::post('forecast-rules', [DemandForecastController::class, 'storeRule']);
     Route::post('demand-forecasts', [DemandForecastController::class, 'run']);
     Route::get('demand-forecasts/{forecast}', [DemandForecastController::class, 'show']);
@@ -155,6 +158,7 @@ Route::middleware('auth:sanctum')->group(function (): void {
     Route::get('recipe-market/reports', [RecipeMarketController::class, 'reports']);
     Route::post('recipe-market/reports/{report}/resolve', [RecipeMarketController::class, 'resolveReport']);
     Route::post('recipe-market/appeals/{appeal}/review', [RecipeMarketController::class, 'reviewAppeal']);
+    Route::get('me/market-profile', [RecipeMarketController::class, 'myProfile']);
     Route::put('me/market-profile', [RecipeMarketController::class, 'profile']);
     Route::post('me/market-profile/status', [RecipeMarketController::class, 'profileStatus']);
     Route::post('recipes/{recipe}/market-listing', [RecipeMarketController::class, 'store']);

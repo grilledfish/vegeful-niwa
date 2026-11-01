@@ -24,6 +24,7 @@ class Ticket042RecipeMarketReactionTest extends TestCase
         $first = User::factory()->create();
         $second = User::factory()->create();
         $snapshot = $this->actingAs($first)->postJson("/api/recipe-market/{$listing->id}/acquire")->assertOk()->json('data.market_snapshot');
+        $this->actingAs($second)->postJson("/api/recipe-market/{$listing->id}/acquire")->assertOk();
 
         $favoriteKey = (string) Str::uuid();
         $this->actingAs($first)->putJson("/api/recipe-market/{$listing->id}/favorite", ['enabled' => true], ['Idempotency-Key' => $favoriteKey])->assertOk();
@@ -41,6 +42,22 @@ class Ticket042RecipeMarketReactionTest extends TestCase
         $this->actingAs($first)->getJson('/api/my/recipe-market-reactions')->assertOk()->assertJsonPath('data.data.0.favorite', true);
         $this->getJson("/api/recipe-market/{$listing->public_identifier}")->assertJsonPath('data.rating.average', '5.00')->assertJsonPath('data.rating.count', 1);
         $this->assertSame($snapshot, $first->recipeAcquisitions()->firstOrFail()->market_snapshot);
+    }
+
+    public function test_rating_requires_acquisition_but_favorite_does_not(): void
+    {
+        $listing = $this->listing();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->putJson("/api/recipe-market/{$listing->id}/favorite", ['enabled' => true], ['Idempotency-Key' => (string) Str::uuid()])->assertOk();
+        $this->actingAs($user)->putJson("/api/recipe-market/{$listing->id}/rating", ['rating' => 4], ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('rating');
+        $this->assertDatabaseMissing('recipe_market_reactions', ['recipe_market_listing_id' => $listing->id, 'user_id' => $user->id, 'rating_status' => 'ACTIVE']);
+
+        $this->actingAs($user)->postJson("/api/recipe-market/{$listing->id}/acquire")->assertOk();
+        $this->actingAs($user)->putJson("/api/recipe-market/{$listing->id}/rating", ['rating' => 4], ['Idempotency-Key' => (string) Str::uuid()])->assertOk();
+        $this->actingAs($user)->getJson("/api/recipe-market/{$listing->public_identifier}")->assertJsonPath('data.is_acquired', true);
     }
 
     public function test_invalid_self_and_unavailable_target_operations_are_rejected_and_unique_is_database_backed(): void

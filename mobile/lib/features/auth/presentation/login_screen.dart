@@ -14,12 +14,12 @@ class LoginScreen extends ConsumerStatefulWidget {
 
 class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _email = TextEditingController(text: 'demo@vegeful.jp');
+  final _loginId = TextEditingController(text: 'demo@vegeful.jp');
   final _password = TextEditingController(text: 'password');
 
   @override
   void dispose() {
-    _email.dispose();
+    _loginId.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -47,16 +47,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         style: Theme.of(context).textTheme.headlineMedium),
                     const SizedBox(height: 24),
                     TextFormField(
-                      controller: _email,
-                      keyboardType: TextInputType.emailAddress,
+                      controller: _loginId,
                       autofillHints: const [AutofillHints.username],
                       decoration: InputDecoration(
-                        labelText: AppStrings.email,
-                        errorText: _firstError(error, 'email'),
+                        labelText: 'ログインID',
+                        errorText: _firstError(error, 'login_id'),
                       ),
-                      validator: (value) => value != null && value.contains('@')
+                      validator: (value) => value?.trim().isNotEmpty == true
                           ? null
-                          : 'メールアドレスを入力してください。',
+                          : 'ログインIDを入力してください。',
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -108,7 +107,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     await ref
         .read(authControllerProvider.notifier)
-        .login(_email.text.trim(), _password.text);
+        .login(_loginId.text.trim(), _password.text);
   }
 
   String? _firstError(AppException? error, String field) {

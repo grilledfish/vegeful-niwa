@@ -36,6 +36,11 @@ class User extends Authenticatable
         return $this->hasOne(RecipeMarketProfile::class);
     }
 
+    public function accountProfile(): HasOne
+    {
+        return $this->hasOne(UserAccountProfile::class);
+    }
+
     public function recipeMarketReactions(): HasMany
     {
         return $this->hasMany(RecipeMarketReaction::class);

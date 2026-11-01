@@ -586,3 +586,18 @@
 - Flutter詳細画面にforkの費用・作者付与説明、1pt手動投票、票数を追加し、ポイント画面の説明を新制度へ更新した。
 - 検証: PostgreSQL全migration成功、専用3 tests / 28 assertions、関連18 tests / 169 assertions、全327 tests / 1810 assertions、Pint、Vue production buildが成功した。FlutterはホストSDKが異常終了したため固定版3.35.4コンテナへ切替え、format、analyze（0 issues）、全10 testsが成功した。
 - 保留: 無料移行定期ジョブ、ランキング、部分返金・後日取消、本人fork、停止・退会作者の扱い。
+
+# 2026-10-15 FlutterマーケットプロフィールDB登録
+
+- `GET /api/me/market-profile`を追加し、未登録時は`data: null`、登録済み時は公開可能な最小項目だけを返すようにした。
+- 既存`PUT /api/me/market-profile`のDB保存をFlutter Repositoryへ接続し、固定値デモ画面を表示名・紹介文の登録／編集フォームへ置換した。
+- マイページへ未登録／登録済み状態と編集導線を追加した。メールアドレス、内部User ID、StorageパスはマーケットプロフィールAPIへ含めない。
+- Laravel Feature Test 2件（14 assertions）、Flutter Repository Test 2件、Flutter analyzeを追加・実行した。
+- プロフィール画像の端末選択・アップロード接続は未実装として設計書へ明示した。
+
+# 2026-10-15 Flutterアカウント情報登録
+
+- 公開マーケットプロフィールと個人情報を分離し、`user_account_profiles`へ氏名、生年月日、性別、住所を1対1で保存する構成を追加した。メールアドレスは既存`users.email`を使用する。
+- 年齢は保存せず、生年月日から取得時点で算出する。性別と住所は任意入力とした。
+- 本人用`GET /api/me/account-profile`、`PUT /api/me/account-profile`とFlutter登録・編集画面を追加した。
+- 監査ログには更新項目名だけを記録し、住所や生年月日の値を複製しない。

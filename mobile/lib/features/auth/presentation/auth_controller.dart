@@ -47,10 +47,11 @@ class AuthController extends StateNotifier<AuthState> {
     }
   }
 
-  Future<bool> login(String email, String password) async {
+  Future<bool> login(String loginId, String password) async {
     state = const AuthState.checking();
     try {
-      final user = await _repository.login(email: email, password: password);
+      final user =
+          await _repository.login(loginId: loginId, password: password);
       state = AuthState(status: AuthStatus.authenticated, user: user);
       return true;
     } catch (error) {

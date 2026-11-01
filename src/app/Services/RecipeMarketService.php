@@ -8,6 +8,7 @@ use App\Models\Recipe;
 use App\Models\RecipeAcquisition;
 use App\Models\RecipeMarketAppeal;
 use App\Models\RecipeMarketConsent;
+use App\Models\RecipeMarketImage;
 use App\Models\RecipeMarketListing;
 use App\Models\RecipeMarketProfile;
 use App\Models\RecipeMarketReport;
@@ -328,6 +329,38 @@ class RecipeMarketService
 
             return $profile->fresh();
         });
+    }
+
+    public function myProfile(User $actor): ?array
+    {
+        $profile = RecipeMarketProfile::query()->where('user_id', $actor->id)->first();
+        if (! $profile) {
+            return null;
+        }
+
+        $image = null;
+        if ($profile->icon_identifier) {
+            $image = RecipeMarketImage::query()
+                ->where('user_id', $actor->id)
+                ->where('image_role', 'PROFILE')
+                ->where('public_identifier', $profile->icon_identifier)
+                ->where('status', 'READY')
+                ->first();
+        }
+
+        return [
+            'display_name' => $profile->display_name,
+            'bio' => $profile->bio,
+            'icon_identifier' => $profile->icon_identifier,
+            'icon_url' => $image ? $this->profileImageUrl($image) : null,
+            'status' => $profile->status,
+            'updated_at' => $profile->updated_at?->toISOString(),
+        ];
+    }
+
+    private function profileImageUrl(RecipeMarketImage $image): string
+    {
+        return app(RecipeMarketImageService::class)->issueUrl($image, 'thumbnail');
     }
 
     public function changeProfileStatus(string $status, string $reason, User $actor): RecipeMarketProfile

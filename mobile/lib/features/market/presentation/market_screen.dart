@@ -39,12 +39,14 @@ class MarketScreen extends ConsumerWidget {
               ? const _EmptyMarket()
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                  itemCount: items.length + 1,
+                  itemCount: items.length + 2,
                   itemBuilder: (context, index) => index == 0
                       ? const _MarketIntro()
-                      : Padding(
-                          padding: const EdgeInsets.only(top: 14),
-                          child: RecipeCard(item: items[index - 1])),
+                      : index == 1
+                          ? const _DiscoverySections()
+                          : Padding(
+                              padding: const EdgeInsets.only(top: 14),
+                              child: RecipeCard(item: items[index - 2])),
                 ),
         ),
       ),
@@ -118,11 +120,104 @@ class RecipeCard extends StatelessWidget {
                       const SizedBox(width: 5),
                       Text(item.ownerName)
                     ]),
+                    if (item.averageRating != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '★${item.averageRating}（${item.ratingCount}人）',
+                        semanticsLabel:
+                            '平均星${item.averageRating}、${item.ratingCount}人が評価',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ],
                   ]),
             ),
           ]),
         ),
       );
+}
+
+class _DiscoverySections extends ConsumerWidget {
+  const _DiscoverySections();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rankings = ref.watch(recipeRankingsProvider);
+    final recommendations = ref.watch(recipeRecommendationsProvider);
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('ランキング TOP20', style: Theme.of(context).textTheme.titleLarge),
+          const Text('全期間の星評価ランキング'),
+          const SizedBox(height: 8),
+          rankings.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (_, __) => TextButton.icon(
+              onPressed: () => ref.invalidate(recipeRankingsProvider),
+              icon: const Icon(Icons.refresh),
+              label: const Text('ランキングを再読み込み'),
+            ),
+            data: (items) => _RankingList(items: items),
+          ),
+          const SizedBox(height: 22),
+          Text('あなたへのおすすめ', style: Theme.of(context).textTheme.titleLarge),
+          const Text('星評価を参考にした候補です。アレルギー・栄養適合を保証するものではありません。'),
+          const SizedBox(height: 8),
+          recommendations.when(
+            loading: () => const LinearProgressIndicator(),
+            error: (_, __) => TextButton.icon(
+              onPressed: () => ref.invalidate(recipeRecommendationsProvider),
+              icon: const Icon(Icons.refresh),
+              label: const Text('おすすめを再読み込み'),
+            ),
+            data: (items) => items.isEmpty
+                ? const Text('現在おすすめできるレシピはありません。')
+                : Column(
+                    children: items
+                        .take(3)
+                        .map((item) => ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.auto_awesome),
+                              title: Text(item.listing.title),
+                              subtitle: Text(item.reason),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => context
+                                  .push('/market/${item.listing.publicId}'),
+                            ))
+                        .toList(growable: false),
+                  ),
+          ),
+          const Divider(height: 34),
+          Text('公開レシピ', style: Theme.of(context).textTheme.titleLarge),
+        ],
+      ),
+    );
+  }
+}
+
+class _RankingList extends StatelessWidget {
+  const _RankingList({required this.items});
+  final List<RecipeRanking> items;
+
+  @override
+  Widget build(BuildContext context) => items.isEmpty
+      ? const Text('評価済みのレシピはまだありません。')
+      : Column(
+          children: items
+              .take(5)
+              .map((item) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: CircleAvatar(child: Text('${item.rank}')),
+                    title: Text(item.listing.title),
+                    subtitle: Text(
+                        '★${item.listing.averageRating ?? '--'}（${item.listing.ratingCount}人）'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () =>
+                        context.push('/market/${item.listing.publicId}'),
+                  ))
+              .toList(growable: false),
+        );
 }
 
 class _EmptyMarket extends StatelessWidget {

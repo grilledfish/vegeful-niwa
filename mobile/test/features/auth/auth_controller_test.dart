@@ -9,8 +9,8 @@ class FakeAuthRepository implements AuthRepository {
 
   @override
   Future<AppUser> login(
-          {required String email, required String password}) async =>
-      AppUser(id: '1', name: '利用者', email: email);
+          {required String loginId, required String password}) async =>
+      AppUser(id: '1', name: '利用者', email: loginId);
 
   @override
   Future<void> logout() async => loggedOut = true;

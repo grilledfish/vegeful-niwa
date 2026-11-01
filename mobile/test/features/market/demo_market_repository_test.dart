@@ -5,10 +5,14 @@ import 'package:vegeful_recipe_market/features/market/domain/market_models.dart'
 void main() {
   test('取得を再送しても履歴は重複しない', () async {
     final repository = DemoMarketRepository();
-    await repository.acquire('recipe-tomato-001',
-        idempotencyKey: 'same-operation');
-    await repository.acquire('recipe-tomato-001',
-        idempotencyKey: 'same-operation');
+    await repository.acquire(
+      'recipe-tomato-001',
+      idempotencyKey: 'same-operation',
+    );
+    await repository.acquire(
+      'recipe-tomato-001',
+      idempotencyKey: 'same-operation',
+    );
     final acquired = await repository.fetchAcquisitions();
     expect(acquired, hasLength(1));
     expect(acquired.single.isAcquired, isTrue);
@@ -24,10 +28,14 @@ void main() {
   test('forkは5pt消費し同じレシピを重複forkしない', () async {
     final repository = DemoMarketRepository();
     final before = await repository.fetchPointBalance();
-    await repository.forkRecipe('recipe-tomato-001',
-        idempotencyKey: 'fork-operation');
-    await repository.forkRecipe('recipe-tomato-001',
-        idempotencyKey: 'fork-operation');
+    await repository.forkRecipe(
+      'recipe-tomato-001',
+      idempotencyKey: 'fork-operation',
+    );
+    await repository.forkRecipe(
+      'recipe-tomato-001',
+      idempotencyKey: 'fork-operation',
+    );
 
     expect(await repository.fetchPointBalance(), before - 5);
     expect(await repository.fetchAcquisitions(), hasLength(1));
@@ -57,19 +65,82 @@ void main() {
     expect(sourceAfter.ingredients, sourceBefore.ingredients);
   });
 
-  test('手動投票は1pt消費し票数と投票済み状態を更新する', () async {
+  test('星評価は初回だけ1pt消費し変更時に追加消費しない', () async {
     final repository = DemoMarketRepository();
+    await repository.forkRecipe(
+      'recipe-pumpkin-002',
+      idempotencyKey: 'purchase-before-rating',
+    );
     final before = await repository.fetchPointBalance();
-    await repository.manualVote('recipe-pumpkin-002',
-        idempotencyKey: 'vote-operation');
+    await repository.rateRecipe(
+      'recipe-pumpkin-002',
+      2,
+      idempotencyKey: 'rating-operation',
+    );
+    await repository.rateRecipe(
+      'recipe-pumpkin-002',
+      4,
+      idempotencyKey: 'rating-change',
+    );
 
     final listing = await repository.fetchListing('recipe-pumpkin-002');
     expect(await repository.fetchPointBalance(), before - 1);
-    expect(listing.voteCount, 1);
-    expect(listing.hasManualVoted, isTrue);
+    expect(listing.myRating, 4);
+    expect(listing.ratingCount, 17);
+    expect(listing.consumptionRequired, isFalse);
+  });
+
+  test('評価取消後の再評価でもポイントを追加消費しない', () async {
+    final repository = DemoMarketRepository();
+    await repository.forkRecipe(
+      'recipe-aubergine-003',
+      idempotencyKey: 'purchase-before-rerating',
+    );
+    final before = await repository.fetchPointBalance();
+    await repository.rateRecipe(
+      'recipe-aubergine-003',
+      5,
+      idempotencyKey: 'first-rating',
+    );
+    await repository.cancelRating(
+      'recipe-aubergine-003',
+      idempotencyKey: 'cancel-rating',
+    );
     expect(
-        () => repository.manualVote('recipe-pumpkin-002',
-            idempotencyKey: 'another-operation'),
-        throwsA(isA<StateError>()));
+      (await repository.fetchListing('recipe-aubergine-003')).myRating,
+      isNull,
+    );
+    await repository.rateRecipe(
+      'recipe-aubergine-003',
+      3,
+      idempotencyKey: 'rerating',
+    );
+    expect(await repository.fetchPointBalance(), before - 1);
+  });
+
+  test('未購入のレシピは評価できない', () async {
+    final repository = DemoMarketRepository();
+
+    expect(
+      () => repository.rateRecipe(
+        'recipe-tomato-001',
+        4,
+        idempotencyKey: 'rating-without-purchase',
+      ),
+      throwsA(isA<StateError>()),
+    );
+    expect(
+      (await repository.fetchListing('recipe-tomato-001')).myRating,
+      isNull,
+    );
+  });
+
+  test('ランキングとおすすめは星評価モデルを返す', () async {
+    final repository = DemoMarketRepository();
+    final rankings = await repository.fetchRankings();
+    final recommendations = await repository.fetchRecommendations();
+    expect(rankings.first.rank, 1);
+    expect(rankings.first.listing.averageRating, isNotNull);
+    expect(recommendations, isNotEmpty);
   });
 }

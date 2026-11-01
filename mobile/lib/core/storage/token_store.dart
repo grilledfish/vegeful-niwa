@@ -16,23 +16,33 @@ class SecureTokenStore implements TokenStore {
             );
 
   static const _accessKey = 'auth.access_token';
-  static const _refreshKey = 'auth.refresh_token';
+  static const _expiresAtKey = 'auth.expires_at';
   final FlutterSecureStorage _storage;
 
   @override
   Future<AuthTokens?> read() async {
     final values = await Future.wait([
       _storage.read(key: _accessKey),
-      _storage.read(key: _refreshKey),
+      _storage.read(key: _expiresAtKey),
     ]);
     if (values[0] == null || values[1] == null) return null;
-    return AuthTokens(accessToken: values[0]!, refreshToken: values[1]!);
+    final expiresAt = DateTime.tryParse(values[1]!);
+    if (expiresAt == null) return null;
+    final tokens = AuthTokens(accessToken: values[0]!, expiresAt: expiresAt);
+    if (tokens.isExpired) {
+      await clear();
+      return null;
+    }
+    return tokens;
   }
 
   @override
   Future<void> write(AuthTokens tokens) async {
     await _storage.write(key: _accessKey, value: tokens.accessToken);
-    await _storage.write(key: _refreshKey, value: tokens.refreshToken);
+    await _storage.write(
+      key: _expiresAtKey,
+      value: tokens.expiresAt.toUtc().toIso8601String(),
+    );
   }
 
   @override
