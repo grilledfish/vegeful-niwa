@@ -2,15 +2,22 @@
 
 namespace Tests\Feature;
 
+use App\Enums\CustomerOrderStatus;
 use App\Enums\PointTransactionType;
 use App\Enums\RecipeType;
 use App\Enums\RecipeVersionStatus;
+use App\Models\CustomerOrder;
+use App\Models\Payment;
+use App\Models\PickupSlot;
 use App\Models\PointTransaction;
+use App\Models\Product;
 use App\Models\Recipe;
 use App\Models\RecipeMarketListing;
 use App\Models\RecipeMarketReaction;
 use App\Models\RecipeVersion;
+use App\Models\Store;
 use App\Models\User;
+use App\Services\PurchaseCompletionService;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -26,8 +33,8 @@ class Ticket042RecipeMarketReactionTest extends TestCase
         $first = User::factory()->create();
         $second = User::factory()->create();
         $snapshot = $this->actingAs($first)->postJson("/api/recipe-market/{$listing->id}/acquire")->assertOk()->json('data.market_snapshot');
-        $this->purchase($listing, $first);
-        $this->purchase($listing, $second);
+        $this->completePaidPurchase($listing, $first);
+        $this->completePaidPurchase($listing, $second);
 
         $favoriteKey = (string) Str::uuid();
         $this->actingAs($first)->putJson("/api/recipe-market/{$listing->id}/favorite", ['enabled' => true], ['Idempotency-Key' => $favoriteKey])->assertOk();
@@ -47,7 +54,7 @@ class Ticket042RecipeMarketReactionTest extends TestCase
         $this->assertSame($snapshot, $first->recipeAcquisitions()->firstOrFail()->market_snapshot);
     }
 
-    public function test_rating_requires_confirmed_fork_credit_debit_but_favorite_does_not(): void
+    public function test_rating_requires_completed_paid_order_and_fork_alone_is_not_enough(): void
     {
         $listing = $this->listing();
         $user = User::factory()->create();
@@ -64,7 +71,13 @@ class Ticket042RecipeMarketReactionTest extends TestCase
             ->assertJsonValidationErrors('rating');
         $this->actingAs($user)->getJson("/api/recipe-market/{$listing->public_identifier}")->assertJsonPath('data.is_acquired', false);
 
-        $this->purchase($listing, $user);
+        $this->fork($listing, $user);
+        $this->actingAs($user)->putJson("/api/recipe-market/{$listing->id}/rating", ['rating' => 4], ['Idempotency-Key' => (string) Str::uuid()])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('rating');
+        $this->actingAs($user)->getJson("/api/recipe-market/{$listing->public_identifier}")->assertJsonPath('data.is_acquired', false);
+
+        $this->completePaidPurchase($listing, $user);
         $this->actingAs($user)->putJson("/api/recipe-market/{$listing->id}/rating", ['rating' => 4], ['Idempotency-Key' => (string) Str::uuid()])->assertOk();
         $this->actingAs($user)->getJson("/api/recipe-market/{$listing->public_identifier}")->assertJsonPath('data.is_acquired', true);
     }
@@ -109,7 +122,7 @@ class Ticket042RecipeMarketReactionTest extends TestCase
         return $listing->fresh(['owner']);
     }
 
-    private function purchase(RecipeMarketListing $listing, User $user): void
+    private function fork(RecipeMarketListing $listing, User $user): void
     {
         PointTransaction::query()->create([
             'user_id' => $user->id,
@@ -121,5 +134,59 @@ class Ticket042RecipeMarketReactionTest extends TestCase
             ->postJson("/api/recipe-market/{$listing->id}/forks", [], ['Idempotency-Key' => (string) Str::uuid()])
             ->assertCreated()
             ->assertJsonPath('data.points_spent', 5);
+    }
+
+    private function completePaidPurchase(RecipeMarketListing $listing, User $user): void
+    {
+        $store = Store::query()->firstOrCreate(['code' => 'MAIN'], ['name' => '本店', 'active' => true]);
+        $slotOffset = PickupSlot::query()->count() + 1;
+        $slot = PickupSlot::query()->create([
+            'store_id' => $store->id,
+            'starts_at' => now()->addHours($slotOffset),
+            'ends_at' => now()->addHours($slotOffset + 1),
+            'capacity' => 20,
+            'reserved_count' => 0,
+            'active' => true,
+        ]);
+        $product = Product::factory()->create();
+        $order = CustomerOrder::query()->create([
+            'order_no' => 'CO-'.Str::upper(Str::random(16)),
+            'user_id' => $user->id,
+            'store_id' => $store->id,
+            'pickup_slot_id' => $slot->id,
+            'status' => CustomerOrderStatus::Completed,
+            'pickup_at' => now(),
+            'payment_expires_at' => now(),
+            'subtotal' => '100.00',
+            'tax_amount' => '8.00',
+            'total_amount' => '108.00',
+            'version' => 1,
+            'completed_at' => now(),
+        ]);
+        $order->items()->create([
+            'product_id' => $product->id,
+            'recipe_version_id' => $listing->recipe_version_id,
+            'recipe_market_listing_id' => $listing->id,
+            'quantity' => '1.000',
+            'unit_price' => '108.00',
+            'amount' => '108.00',
+            'cost_amount' => '50.00',
+            'gross_profit' => '58.00',
+            'tax_rate' => '0.0800',
+            'product_snapshot_json' => [],
+            'recipe_snapshot_json' => [],
+            'material_snapshot_json' => [],
+            'allergen_snapshot_json' => [],
+        ]);
+        Payment::query()->create([
+            'customer_order_id' => $order->id,
+            'provider' => 'MOCK',
+            'provider_payment_id' => (string) Str::uuid(),
+            'status' => 'CAPTURED',
+            'currency' => 'JPY',
+            'amount' => '108.00',
+            'captured_at' => now(),
+        ]);
+        app(PurchaseCompletionService::class)->complete($order->load(['items', 'user']));
     }
 }

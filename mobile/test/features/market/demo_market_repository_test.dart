@@ -69,12 +69,13 @@ void main() {
     expect(sourceAfter.ingredients, sourceBefore.ingredients);
   });
 
-  test('星評価は初回だけ1pt消費し変更時に追加消費しない', () async {
+  test('購入完了後の星評価は初回だけ1pt消費し変更時に追加消費しない', () async {
     final repository = DemoMarketRepository();
     await repository.forkRecipe(
       'recipe-pumpkin-002',
       idempotencyKey: 'purchase-before-rating',
     );
+    repository.completePaidPurchaseForTesting('recipe-pumpkin-002');
     final before = await repository.fetchPointBalance();
     await repository.rateRecipe(
       'recipe-pumpkin-002',
@@ -100,6 +101,7 @@ void main() {
       'recipe-aubergine-003',
       idempotencyKey: 'purchase-before-rerating',
     );
+    repository.completePaidPurchaseForTesting('recipe-aubergine-003');
     final before = await repository.fetchPointBalance();
     await repository.rateRecipe(
       'recipe-aubergine-003',
@@ -122,11 +124,11 @@ void main() {
     expect(await repository.fetchPointBalance(), before - 1);
   });
 
-  test('取得済みでもクレジット引き落とし前は評価できない', () async {
+  test('forkしてクレジット引き落とし済みでも購入完了前は評価できない', () async {
     final repository = DemoMarketRepository();
-    await repository.acquire(
+    await repository.forkRecipe(
       'recipe-tomato-001',
-      idempotencyKey: 'acquire-without-credit-debit',
+      idempotencyKey: 'fork-without-completed-purchase',
     );
 
     expect(
@@ -141,6 +143,14 @@ void main() {
       (await repository.fetchListing('recipe-tomato-001')).myRating,
       isNull,
     );
+
+    repository.completePaidPurchaseForTesting('recipe-tomato-001');
+    await repository.rateRecipe(
+      'recipe-tomato-001',
+      4,
+      idempotencyKey: 'rating-after-completed-purchase',
+    );
+    expect((await repository.fetchListing('recipe-tomato-001')).myRating, 4);
   });
 
   test('ランキングとおすすめは星評価モデルを返す', () async {

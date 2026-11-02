@@ -105,8 +105,8 @@ class RecipeMarketReactionService
 
     private function assertPurchased(RecipeMarketListing $listing, User $actor): void
     {
-        if (! $this->purchases->hasConfirmedCreditDebit($listing, $actor)) {
-            throw ValidationException::withMessages(['rating' => 'forkのクレジット引き落としが確認された後に評価できます。']);
+        if (! $this->purchases->hasCompletedPaidPurchase($listing, $actor)) {
+            throw ValidationException::withMessages(['rating' => '対象レシピを使った注文の決済・購入完了後に評価できます。forkだけでは評価できません。']);
         }
     }
 

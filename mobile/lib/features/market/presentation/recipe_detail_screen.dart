@@ -218,7 +218,7 @@ class _RecipeDetailScreenState extends ConsumerState<RecipeDetailScreen> {
             const SizedBox(height: 12),
             Text(
               !item.isAcquired
-                  ? 'このレシピは購入・取得後に評価できます。'
+                  ? '対象レシピを使った注文の決済・購入完了後に評価できます。forkだけでは評価できません。'
                   : item.consumptionRequired
                   ? '初回評価に1pt使用します。星3以上で作者に1pt付与されます。'
                   : '変更時の追加ポイント消費はありません。',
